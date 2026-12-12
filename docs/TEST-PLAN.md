@@ -188,7 +188,7 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 
 ## 6. Decisions I need from you
 
-1. **Malware scanning (I2):** Defender only, with no uploads, unless you want a second local engine. Please confirm.
+1. **Malware scanning (I2):** Defender only, with no uploads, for now. A VirusTotal scan is a stretch goal for after the app is finished.
 2. **Thresholds:** are 3 seconds startup, 300 MB memory, 5 minutes per task, 4 of 5 testers, and SUS 70 acceptable?
 
 Resolved in this revision: Pro is supported, Windows 11 24H2 and later only, MSI installer, "store app" means MSIX/Appx, Avalonia stack, and deny-rule precedence checked against Microsoft's documentation.
