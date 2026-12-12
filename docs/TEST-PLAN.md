@@ -8,7 +8,7 @@ This plan defines how we will judge that the app works. Nothing gets built until
 
 **In scope for v1**
 
-- A single Windows executable (`.exe`) with no separate install step needed to run it.
+- A Windows desktop app delivered as an MSI installer, for Windows 11 24H2 and later, with the exe installed inside it.
 - Visual, no-code editing of AppLocker policies for the local machine.
 - Import from the effective local policy and from exported AppLocker XML files.
 - Rule creation from real artifacts: `EXE`, `DLL`, `MSI`, scripts (`.ps1`, `.bat`, `.cmd`, `.js`, `.vbs`), and packaged apps (MSIX/Appx, which I'm reading as "store app").
@@ -19,20 +19,15 @@ This plan defines how we will judge that the app works. Nothing gets built until
 
 - Editing domain Group Policy objects. Local policy only.
 - Windows Defender Application Control (WDAC) policies.
-- Code signing and installer packaging. These come after the tests pass, but the tests below check that the exe is ready to be signed.
+- Code signing. Comes after the tests pass, but the tests below check that the MSI and exe are ready to be signed.
 
-**[DECIDE 1] Target Windows editions.** AppLocker enforcement is documented for Enterprise and Education editions. Should Pro machines be supported, or only testable (read-only) on Pro?
+**Windows editions (resolved).** Pro is supported. Microsoft's KB5024351 removed the edition checks for all Windows 11 versions, so AppLocker can be enforced on Pro, Enterprise, and Education alike.
 
-**[DECIDE 2] Target Windows versions.** My proposal: Windows 10 22H2 and Windows 11 x64, on the latest servicing build at the time of release.
+**Windows versions (resolved).** Windows 11 24H2 and later only. Windows 10 is out of support and is not tested.
 
-**[DECIDE 3] "Store app".** My proposal: this means MSIX/Appx packaged apps, which AppLocker handles under its packaged-app rule collection. Confirm, or tell me which "other kind" of app you meant so I can add it.
+**"Store app" (confirmed as MSIX/Appx packaged apps).** AppLocker handles these under its packaged-app rule collection.
 
-**[DECIDE 4] Development stack.** This workspace runs Linux and has no .NET SDK installed, so I can compile and unit-test only what doesn't need Windows. Options:
-- (a) .NET 8 with Avalonia UI. Builds `win-x64` single-file exe from Linux, and the core logic runs and tests on Linux.
-- (b) .NET 8 with WPF or WinUI 3. Needs a Windows build machine or VM for the UI and exe.
-- (c) PowerShell plus a WPF front end. Simplest access to the AppLocker cmdlets, but harder to test and to ship cleanly.
-
-My recommendation is (a), unless you already have a Windows build box you'd rather use.
+**Development stack (decided: Avalonia on .NET 8).** The workspace is Linux and has no .NET SDK yet. Avalonia lets the UI and the core logic build and run here, and it publishes a `win-x64` exe that is then tested on a Windows VM. WPF and WinUI can't be built on Linux, so they would make every UI change slower to check. Still to verify: that the MSI can be built from Linux with WiX. If it can't, the MSI is built on the Windows VM and that step moves into the release gate.
 
 ---
 
@@ -69,6 +64,7 @@ Testing happens in gates. Each gate must pass before the next one starts.
 | A2 | MUST | Start without admin rights. | Read-only view of the current effective policy loads. No UAC prompt appears until an apply is attempted. |
 | A3 | SHOULD | Inspect file properties. | File version, product name, company, and description are populated. Needed for signing later. |
 | A4 | SHOULD | Build twice from the same commit. | Both exes behave identically in the A2 and E6 tests. Byte-identical output is not required. |
+| A5 | MUST | Install the MSI on a clean Windows 11 24H2 VM, then launch the app from the Start menu. | Install completes with no errors. The app starts from the Start menu shortcut. |
 
 ### B. Policy import and export (G1/G2)
 
@@ -109,7 +105,7 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 | D5 | SHOULD | Undo and redo across at least 50 actions. | Each step restores the exact prior state. A new edit clears the redo stack. |
 | D6 | MUST | Set each collection to Not configured, Audit only, and Enabled. | Screen state matches the mode written to the exported XML. |
 | D7 | SHOULD | Create two identical rules. | Duplicate is flagged. |
-| D8 | SHOULD | Create an allow rule and a deny rule that cover the same target. | Conflict is flagged with an explanation of which rule takes effect, per AppLocker's documented behavior. **[DECIDE 5]** I'll verify the exact semantics against Microsoft's documentation before the review closes. |
+| D8 | SHOULD | Create an allow rule and a deny rule that cover the same target. | Conflict is flagged. The explanation states Microsoft's documented order: explicit deny is checked first and overrides any allow, then explicit allow, then implicit deny for everything else. The app also warns that deny rules are weaker than allow rules, since a deny can be circumvented. |
 | D9 | SHOULD | Search and filter by name, publisher, path, and group. | Results match a fixed fixture set exactly. |
 | D10 | MUST | Complete every editing task using the keyboard only. | Every function is reachable. Focus order is visible. |
 | D11 | SHOULD | Open the app at 100%, 125%, 150%, and 200% display scaling, at 1280×720. | No clipped text in any dialog. |
@@ -161,9 +157,9 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 | ID | Pri | Test | Pass criterion |
 |---|---|---|---|
 | I1 | MUST | Run the full scenario in E6 from a clean Windows 11 snapshot, three times, reverting the snapshot between runs. | Same result all three times. |
-| I2 | MUST | Scan the exe with Microsoft Defender and a second engine. | No detections. Second-engine choice is **[DECIDE 6]**, because uploading to a third-party scanner shares the file with that service. |
+| I2 | MUST | Scan the exe and the MSI with Microsoft Defender, with automatic sample submission turned off. | No detections. No file is uploaded to any service. |
 | I3 | Later | After signing, verify the signature with `signtool verify`. | Verification passes. |
-| I4 | Later | If an installer is added, uninstall it. | No files or settings remain outside `%LOCALAPPDATA%`. |
+| I4 | MUST | Uninstall the app through Settings. | Program files and shortcuts are removed. Policy backups and settings in `%LOCALAPPDATA%` are kept, and a checkbox offers to delete them too. |
 
 ---
 
@@ -186,18 +182,15 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 | G2 | B1, B2, C1, C2, C3, C4, C5, C6, C8, D1, D2, D3, D4, D6, D10, E1 to E9, F2, F3 | All E items are mandatory with no waiver. |
 | G3 | E6, I1 | Clean snapshot run, three times. |
 | G4 | H1 | |
-| G5 | I2, I3 (once signed) | |
+| G5 | I2, I4, I3 (once signed) | |
 
 ---
 
 ## 6. Decisions I need from you
 
-1. **[DECIDE 1]** Pro edition: supported, or testable only?
-2. **[DECIDE 2]** Windows versions: Windows 10 22H2 and Windows 11 x64, or different?
-3. **[DECIDE 3]** Is "store app" MSIX/Appx? If you meant something else, which type?
-4. **[DECIDE 4]** Stack: Avalonia on .NET 8 (buildable here on Linux), or WPF/WinUI on a Windows machine?
-5. **[DECIDE 5]** I'll verify AppLocker's conflict rules against Microsoft's documentation before finalising D8. Do you want to review that part separately?
-6. **[DECIDE 6]** Second scanner for I2: which engine is acceptable, given that uploads go to a third party?
-7. Are the thresholds acceptable (3 seconds, 300 MB, 5 minutes, 4 of 5 testers, SUS 70)? I chose them as reasonable starting points.
+1. **Malware scanning (I2):** Defender only, with no uploads, unless you want a second local engine. Please confirm.
+2. **Thresholds:** are 3 seconds startup, 300 MB memory, 5 minutes per task, 4 of 5 testers, and SUS 70 acceptable?
+
+Resolved in this revision: Pro is supported, Windows 11 24H2 and later only, MSI installer, "store app" means MSIX/Appx, Avalonia stack, and deny-rule precedence checked against Microsoft's documentation.
 
 Once you've answered these and approved the tests, I'll start building.
