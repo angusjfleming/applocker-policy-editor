@@ -271,6 +271,9 @@ function pathMatches(condition: PathCondition, app: LoggedApp): Answer {
   }
 
   const patterns = expand(withDriveVariable(wanted, systemDrive(app)));
+  if ([...places, ...patterns].some((place) => SHORT_NAME.test(place))) {
+    return shortNameMatches(patterns, places);
+  }
   const matched = places.filter((place) => patterns.some((p) => matchesWildcards(p.replaceAll('?', '*'), place)));
   if (matched.length === 0) {
     return NO;
@@ -281,6 +284,36 @@ function pathMatches(condition: PathCondition, app: LoggedApp): Answer {
   return matched.length === places.length
     ? YES
     : unsure("The log doesn't show which of two Windows folders the file is in, and the rule covers only one.");
+}
+
+/** A name shortened by Windows for old programs, such as "hello-~1.exe". */
+const SHORT_NAME = /[^\\]*~\d[^\\]*/;
+
+/**
+ * Windows sometimes logs a shortened name, which can't be turned back into the real one. Rules that use
+ * one aren't enforced either, so only the folders before it can be compared:
+ * https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/understanding-the-path-rule-condition-in-applocker
+ */
+function shortNameMatches(patterns: string[], places: string[]): Answer {
+  const known = (path: string) => path.slice(0, SHORT_NAME.exec(path)?.index ?? path.length);
+  const answers = places.map((place) => {
+    const folder = known(place);
+    const isCertain = patterns.some(
+      (p) => p.indexOf('*') === p.length - 1 && !SHORT_NAME.test(p) && folder.startsWith(p.slice(0, -1)),
+    );
+    const isPossible = patterns.some((p) => {
+      const start = known(p).split(/[*?]/)[0]!;
+      const length = Math.min(start.length, folder.length);
+      return start.slice(0, length) === folder.slice(0, length);
+    });
+    return isCertain ? true : isPossible ? null : false;
+  });
+  if (answers.every((answer) => answer === true)) {
+    return YES;
+  }
+  return answers.every((answer) => answer === false)
+    ? NO
+    : unsure('The path is shortened, as in “NAME~1”, so it may not match the way it looks.');
 }
 
 /**

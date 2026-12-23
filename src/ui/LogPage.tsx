@@ -79,6 +79,12 @@ export function LogPage(props: LogPageProps) {
         {formatTime(log.last)}. Results show what this policy would do with each one once its rules are enforced. Apps
         that didn't run in that time aren't covered.
       </p>
+      {log.unreadableCount > 0 && (
+        <p className="panel">
+          {plural(log.unreadableCount, 'part')} of this log couldn't be read because the file is damaged, so some apps
+          may be missing.
+        </p>
+      )}
       {notEnforced.length > 0 && (
         <p className="panel">
           Rules for {listOf(notEnforced)} are in Audit only, so nothing below is blocked until you choose Enabled.

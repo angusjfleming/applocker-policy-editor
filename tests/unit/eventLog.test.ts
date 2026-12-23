@@ -3,6 +3,7 @@ import { EventLogError, readEventLog } from '../../src/policy/events';
 import { createStartingPolicy } from '../../src/policy/newPolicy';
 import { PolicyDocument } from '../../src/policy/policy';
 import { accountsToAsk, membershipKey, replay } from '../../src/policy/replay';
+import { evtx } from '../evtx';
 import { event, type EventFields, eventLog, OTHER_EVENT, USER } from '../events';
 
 const ADMINISTRATORS = 'S-1-5-32-544';
@@ -70,11 +71,52 @@ describe('reading an event log', () => {
     ['empty', '<Events></Events>', 'event log is empty'],
     ['unrelated', eventLog(event()).replaceAll('AppLocker/', 'Other/'), 'no AppLocker events'],
     ['without any decisions', eventLog(OTHER_EVENT), 'none of them records an app'],
-    ['the wrong Windows format', 'ElfFile\0', '.evtx file'],
+    ['a damaged .evtx file', 'ElfFile\0', '.evtx file is damaged'],
     ['carrying a DOCTYPE', '<!DOCTYPE x><Events />', 'DOCTYPE'],
   ])('J4: explains a file that is %s', (_, text, message) => {
     expect(() => read(text)).toThrow(EventLogError);
     expect(() => read(text)).toThrow(message);
+  });
+});
+
+describe('reading an .evtx file', () => {
+  const app = { path: '%OSDRIVE%\\TOOLS & CO\\Ünï.EXE', fullPath: 'C:\\Tools & Co\\Ünï.exe', hash: HASH };
+  const script = { id: 8007, type: 'SCRIPT', path: '%OSDRIVE%\\A.PS1', signature: 'O=CONTOSO, C=GB\\\\\\0.0.0.0' };
+  const readFile = (bytes: Uint8Array) => readEventLog(bytes, '');
+
+  it('finds the same as in the XML export of the same events', () => {
+    const { unreadableCount, ...log } = readFile(evtx([app, { ...app, id: 8003 }], [script]));
+    expect(unreadableCount).toBe(0);
+    expect(log).toMatchObject({ checkedCount: 3, skippedCount: 0 });
+    const xml = eventLog(event({ ...app, path: app.path.replace('&', '&amp;'), fullPath: app.fullPath.replace('&', '&amp;') }), event(script));
+    expect(log.apps.map(({ key, count, recorded, ...rest }) => rest)).toEqual(
+      read(xml).apps.map(({ key, count, recorded, ...rest }) => rest),
+    );
+    expect(log.first?.toISOString()).toBe('2026-12-23T16:21:15.000Z');
+    expect([...log.logs]).toEqual(['EXE and DLL', 'MSI and Script']);
+  });
+
+  it('J4: counts damaged parts, and never uses what is in them', () => {
+    const changed = evtx([app], [script]);
+    changed[0x11000 + 0x400]! ^= 1;
+    expect(readFile(changed)).toMatchObject({ checkedCount: 1, unreadableCount: 1 });
+    expect(readFile(evtx([app], [script]).subarray(0, 0x11800))).toMatchObject({ checkedCount: 1, unreadableCount: 1 });
+    expect(() => readFile(changed.subarray(0, 0x5000))).toThrow('.evtx file is damaged');
+  });
+
+  it('J4: survives any single damaged byte, even when Windows had not finished writing the file', () => {
+    const file = evtx([app, script]);
+    file[120] = 1;
+    const end = 0x1200 + new DataView(file.buffer).getUint32(0x1000 + 48, true) - 0x200;
+    for (let i = 0x1200; i < end; i++) {
+      const damaged = file.slice();
+      damaged[i]! ^= 0xff;
+      try {
+        readFile(damaged);
+      } catch (error) {
+        expect(error).toBeInstanceOf(EventLogError);
+      }
+    }
   });
 });
 
@@ -151,6 +193,27 @@ describe('checking apps against a policy', () => {
     expect(judge(policy(all, 'Script'), script, admins)).toMatchObject({
       outcome: 'unsure',
       reason: expect.stringContaining('run as administrator'),
+    });
+  });
+
+  it('J3: does not trust a shortened path beyond the folders it can read', () => {
+    const file = { path: '%OSDRIVE%\\TOOLS\\HELLO-~1.EXE', fullPath: 'C:\\Tools\\HELLO-~1.EXE' };
+    const check = (value: string, action = 'Allow') => outcome(policy(rule(path('*')) + rule(path(value), { action })), file);
+    const alone = (value: string) => outcome(policy(rule(path(value))), file);
+    expect(alone('C:\\Tools\\*')).toBe('allowed');
+    expect(alone('C:\\Other\\*')).toBe('blocked');
+    expect(alone('C:\\Tools\\hello-unsigned.exe')).toBe('unsure');
+    expect(alone('C:\\Tools\\HELLO-~1.EXE')).toBe('unsure');
+    expect(check('*\\hello-unsigned.exe', 'Deny')).toBe('unsure');
+    expect(outcome(policy(rule(path('%PROGRAMFILES%\\*'))), { path: '%OSDRIVE%\\PROGRA~1\\A.EXE' })).toBe('unsure');
+    expect(outcome(policy(rule(path('*')) + rule(path('C:\\LONGFO~1\\*'), { action: 'Deny' })), { path: '%OSDRIVE%\\LONG FOLDER\\A.EXE' })).toBe('unsure');
+  });
+
+  it('J3: cannot judge a script by its hash when Windows left the hash empty', () => {
+    const script = { id: 8007, type: 'SCRIPT', path: 'C:\\A.PS1', hash: '' };
+    expect(judge(policy(rule(hash(`0x${HASH}`)), 'Script'), script)).toMatchObject({
+      outcome: 'unsure',
+      reason: expect.stringContaining("doesn't include this file's hash"),
     });
   });
 

@@ -1,3 +1,5 @@
+import { decodeEvtx, isEvtx } from './evtx';
+
 /** What Windows did when the app ran, as the event recorded it. */
 export type Recorded = 'allowed' | 'audited' | 'blocked';
 
@@ -35,6 +37,8 @@ export interface EventLog {
   checkedCount: number;
   /** Other AppLocker events, such as App Control or managed installer ones. */
   skippedCount: number;
+  /** Damaged parts of an .evtx file, each of which may hold several events. */
+  unreadableCount: number;
   first: Date | null;
   last: Date | null;
   /** The AppLocker logs that have at least one event in the file. */
@@ -69,17 +73,13 @@ const TYPES: Record<string, string> = { EXE: 'Exe', DLL: 'Dll', MSI: 'Msi', SCRI
 const LOG_PREFIX = 'Microsoft-Windows-AppLocker/';
 const HOW_TO_EXPORT = 'Use “Export the AppLocker events as XML” under Commands.';
 
-/** True for Windows' own .evtx format, which is not XML. */
-export function isBinaryLog(bytes: Uint8Array): boolean {
-  return new TextDecoder('latin1').decode(bytes.subarray(0, 7)) === 'ElfFile';
-}
-
 export function readEventLog(bytes: Uint8Array, text: string): EventLog {
-  if (isBinaryLog(bytes)) {
-    throw new EventLogError(`This is an .evtx file, which this app can't read yet. ${HOW_TO_EXPORT}`);
+  const decoded = isEvtx(bytes) ? decodeEvtx(bytes) : null;
+  const events = findEvents(decoded?.xml ?? text);
+  const unreadableCount = decoded?.unreadableCount ?? 0;
+  if (events.length === 0 && unreadableCount > 0) {
+    throw new EventLogError(`This .evtx file is damaged, and none of its events can be read. ${HOW_TO_EXPORT}`);
   }
-
-  const events = findEvents(text);
   const applocker = events.filter((event) => valueOf(event, 'Channel').startsWith(LOG_PREFIX));
   if (applocker.length === 0) {
     throw new EventLogError(
@@ -122,7 +122,15 @@ export function readEventLog(bytes: Uint8Array, text: string): EventLog {
         'Windows only records those while a policy with rules is active, such as one in Audit only.',
     );
   }
-  return { apps: [...apps.values()], checkedCount, skippedCount: applocker.length - checkedCount, first, last, logs };
+  return {
+    apps: [...apps.values()],
+    checkedCount,
+    skippedCount: applocker.length - checkedCount,
+    unreadableCount,
+    first,
+    last,
+    logs,
+  };
 }
 
 function findEvents(text: string): Element[] {

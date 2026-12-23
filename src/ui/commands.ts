@@ -51,7 +51,7 @@ export const COMMAND_GROUPS: { title: string; commands: Command[] }[] = [
     commands: [
       {
         title: 'Export the AppLocker event logs',
-        help: 'Saves all four logs as .evtx files, which open in Event Viewer. Replaces any earlier export.',
+        help: 'Saves all four logs as .evtx files, for “Check event log” or Event Viewer. Replaces any earlier export.',
         text: `'EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { wevtutil epl "Microsoft-Windows-AppLocker/$_" "$HOME\\Downloads\\AppLocker $_.evtx" /ow:true }`,
       },
       {

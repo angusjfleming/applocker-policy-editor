@@ -33,7 +33,7 @@ export interface OpenedLog {
   name: string;
 }
 
-/** Returns null if the person cancels. Log files can be picked too, so that the reason they can't be read is shown. */
+/** Returns null if the person cancels. */
 export async function pickEventLog(): Promise<OpenedLog | null> {
   const file = await pickFile(
     [{ description: 'AppLocker event log', accept: { 'text/xml': ['.xml'], 'application/octet-stream': ['.evtx'] } }],

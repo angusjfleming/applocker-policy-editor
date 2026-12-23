@@ -13,7 +13,7 @@ export interface EventFields {
   time?: string;
 }
 
-const LOGS: Record<string, string> = {
+export const LOGS: Record<string, string> = {
   EXE: 'EXE and DLL',
   DLL: 'EXE and DLL',
   MSI: 'MSI and Script',

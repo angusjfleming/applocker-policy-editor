@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import axe from 'axe-core';
 import { expect, type FileChooser, type Page, test } from '@playwright/test';
+import { evtx } from '../evtx';
 import { event, eventLog, OTHER_EVENT } from '../events';
 
 /** The sample policy without its unrecognised rule, which would make every result uncertain. */
@@ -59,6 +60,21 @@ test('shows what the policy would do, and follows changes to it', async ({ page 
   await expect(page.getByRole('heading', { name: 'Programs' })).toBeVisible();
   await page.getByRole('button', { name: /^Event log check/ }).click();
   await expect(page.locator('tbody tr')).toHaveCount(3);
+});
+
+test('reads an .evtx file and says when part of it is damaged', async ({ page }) => {
+  const file = evtx([{ path: '%OSDRIVE%\\A\\ONE.EXE' }], [{ path: '%OSDRIVE%\\A\\TWO.EXE' }]);
+  const open = (bytes: Uint8Array) =>
+    choose(page, 'Check event log', { name: 'log.evtx', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+  await open(file);
+  await expect(page.locator('tbody strong')).toHaveText(['ONE.EXE', 'TWO.EXE']);
+  await expect(page.getByText('the file is damaged')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Choose another log' }).waitFor();
+  file[0x11000 + 0x300]! ^= 1;
+  await open(file);
+  await expect(page.locator('tbody strong')).toHaveText(['ONE.EXE']);
+  await expect(page.getByText("1 part of this log couldn't be read")).toBeVisible();
 });
 
 test('J4: a bad log is explained and leaves the open policy alone', async ({ page }) => {
