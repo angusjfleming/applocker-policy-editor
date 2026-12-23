@@ -32,6 +32,14 @@ const RECORDED: Record<Recorded, string> = {
   blocked: 'Blocked',
 };
 
+/**
+ * PowerShell still runs a script that AppLocker blocks, in Constrained Language Mode, although Windows records it as blocked:
+ * https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/script-rules-in-applocker
+ */
+const isPowerShellScript = (app: LoggedApp) =>
+  app.type === 'Script' && /\.ps1$/i.test(app.fullPath ?? app.path ?? '');
+const PARTLY_BLOCKED = 'Partly blocked';
+
 /** What the open policy would do with each app in an event log. */
 export function LogPage(props: LogPageProps) {
   const { opened, editor, memberships, selected, onMembershipsChange, onSelect, onChooseLog } = props;
@@ -152,6 +160,8 @@ export function LogPage(props: LogPageProps) {
             {matches.slice(0, limit).map(({ app, verdict }) => {
               const { label, icon: Icon } = OUTCOMES.find((o) => o.outcome === verdict.outcome)!;
               const { rule } = verdict;
+              const isPowerShell = isPowerShellScript(app);
+              const isLimited = isPowerShell && verdict.outcome === 'blocked';
               return (
                 <tr key={app.key} className={rule && rule === selected ? 'selected' : undefined}>
                   <td>
@@ -161,13 +171,18 @@ export function LogPage(props: LogPageProps) {
                       {accountName(app.user)}, {plural(app.count, 'time')}
                     </span>
                   </td>
-                  <td>{[...app.recorded].map((r) => RECORDED[r]).join('; ')}</td>
+                  <td>{[...app.recorded]
+                      .map((r) => (r === 'blocked' && isPowerShell ? PARTLY_BLOCKED : RECORDED[r]))
+                      .join('; ')}</td>
                   <td>
                     <span className={`action ${verdict.outcome === 'blocked' ? 'deny' : ''}`}>
                       <Icon size={16} aria-hidden />
-                      {label}
+                      {isLimited ? PARTLY_BLOCKED : label}
                     </span>
-                    <span className="quiet">{verdict.reason}</span>
+                    <span className="quiet">
+                      {verdict.reason}
+                      {isLimited && ' PowerShell still runs it, but only in Constrained Language Mode.'}
+                    </span>
                     {rule && (
                       <button
                         type="button"

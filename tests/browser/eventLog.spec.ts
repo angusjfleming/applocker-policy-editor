@@ -78,6 +78,22 @@ test('reads an .evtx file and says when part of it is damaged', async ({ page })
   await expect(page.getByText("1 part of this log couldn't be read")).toBeVisible();
 });
 
+test('says that PowerShell still runs the scripts AppLocker blocks', async ({ page }) => {
+  const rule =
+    '<FilePathRule Id="06dce67b-934c-454f-a263-2515c8796a5d" Name="Windows" Description="" UserOrGroupSid="S-1-1-0" Action="Allow">' +
+    '<Conditions><FilePathCondition Path="%WINDIR%\\*" /></Conditions></FilePathRule>';
+  const xml = `<AppLockerPolicy Version="1"><RuleCollection Type="Script" EnforcementMode="Enabled">${rule}</RuleCollection></AppLockerPolicy>`;
+  await choose(page, /^Open/, { ...POLICY, buffer: Buffer.from(xml) });
+  const script = { id: 8007, type: 'SCRIPT' };
+  await check(
+    page,
+    eventLog(event({ ...script, path: '%OSDRIVE%\\A\\ONE.PS1' }), event({ ...script, path: '%OSDRIVE%\\A\\TWO.BAT' })),
+  );
+  await expect(row(page, 'ONE.PS1').getByText('Partly blocked')).toHaveCount(2);
+  await expect(row(page, 'ONE.PS1')).toContainText('Constrained Language Mode');
+  await expect(row(page, 'TWO.BAT')).not.toContainText('Partly blocked');
+});
+
 test('says when an export lost characters', async ({ page }) => {
   await check(page, LOG);
   await expect(page.getByText('were lost when this log was exported')).toHaveCount(0);
