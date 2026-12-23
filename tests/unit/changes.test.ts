@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PolicyEditor } from '../../src/policy/editor';
 import { createStartingPolicy } from '../../src/policy/newPolicy';
 import { PolicyDocument } from '../../src/policy/policy';
+import { findIdProblems } from '../../src/policy/review';
 
 const sample = () =>
   new PolicyEditor(PolicyDocument.parse(readFileSync('tests/fixtures/sample-policy.xml', 'utf8')));
@@ -79,5 +80,43 @@ describe('E3: finding what changed', () => {
     );
     editor.updateRule(programs(editor)[1]!, { name: 'C' });
     expect(editor.changesSinceSaved()[0]).toMatchObject({ added: [], removed: [], changed: [{ before: { name: 'B' }, after: { name: 'C' } }] });
+  });
+});
+
+describe('rule IDs', () => {
+  const GOOD = '6ad2e4e0-1111-4a1b-8f0e-2b1f3c4d5e6f';
+  const rule = (name: string, id: string, element = 'FilePathRule') =>
+    `<${element} ${id} Name="${name}" Description="" UserOrGroupSid="S-1-1-0" Action="Allow"><Conditions><FilePathCondition Path="C:\\${name}" /></Conditions></${element}>`;
+  const policy = (exe: string, script: string) =>
+    new PolicyEditor(
+      PolicyDocument.parse(
+        `<AppLockerPolicy Version="1"><RuleCollection Type="Exe" EnforcementMode="AuditOnly">${exe}</RuleCollection><RuleCollection Type="Script" EnforcementMode="AuditOnly">${script}</RuleCollection></AppLockerPolicy>`,
+      ),
+    );
+
+  it('finds missing, malformed and repeated IDs across the whole policy, and leaves the first use alone', () => {
+    const editor = policy(
+      rule('First', `Id="${GOOD}"`) + rule('None', '') + rule('Bad', 'Id="1"'),
+      rule('Repeat', `Id="${GOOD.toUpperCase()}"`),
+    );
+    const before = editor.policy.toXml();
+    const problems = findIdProblems(editor.policy);
+    expect(problems.map((r) => r.name)).toEqual(['None', 'Bad', 'Repeat']);
+
+    editor.replaceIds(problems);
+    expect(findIdProblems(editor.policy)).toEqual([]);
+    expect(programs(editor)[0]!.id).toBe(GOOD);
+    const changes = editor.changesSinceSaved();
+    expect(changes.map((c) => [c.added.length, c.removed.length, c.changed.length])).toEqual([[0, 0, 2], [0, 0, 1]]);
+    expect(changes[1]!.changed[0]!.fields).toEqual([
+      { label: 'Rule ID', before: GOOD.toUpperCase(), after: expect.stringMatching(/^[\da-f-]{36}$/) },
+    ]);
+    editor.undo();
+    expect(editor.policy.toXml()).toBe(before);
+  });
+
+  it('changes the rule when it shares an ID with something the app does not understand', () => {
+    const editor = policy(rule('Mine', `Id="${GOOD}"`) + rule('Future', `Id="${GOOD}"`, 'FutureRule'), '');
+    expect(findIdProblems(editor.policy).map((r) => r.name)).toEqual(['Mine']);
   });
 });

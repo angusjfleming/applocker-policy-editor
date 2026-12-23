@@ -6,7 +6,7 @@ import { droppedFiles } from '../apps/collect';
 import { modeName, ruleName, typeTitle } from '../policy/names';
 import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
-import { findLockoutRisks } from '../policy/review';
+import { findIdProblems, findLockoutRisks } from '../policy/review';
 import { AddRuleWizard } from './AddRuleWizard';
 import { CommandsDialog } from './CommandsDialog';
 import { Dialog } from './Dialog';
@@ -444,6 +444,7 @@ export function App() {
         <ReviewDialog
           editor={editor}
           risks={risks}
+          idProblems={findIdProblems(editor.policy)}
           onSave={() => void save(review.asNew)}
           onCancel={() => setReview(null)}
         />

@@ -58,7 +58,7 @@ test('E3: the review shows each change, and cancelling saves nothing', async ({ 
 
 for (const mode of ['Enabled', 'NotConfigured']) {
   test(`E1: missing default rules stop the save when the mode is ${mode}`, async ({ page }) => {
-    const rule = '<FilePathRule Id="1" Name="Tool" UserOrGroupSid="S-1-1-0" Action="Allow"><Conditions><FilePathCondition Path="C:\\Tool\\*" /></Conditions></FilePathRule>';
+    const rule = '<FilePathRule Id="a9e18c21-0000-43cf-b9fc-600dbdd4f9c5" Name="Tool" UserOrGroupSid="S-1-1-0" Action="Allow"><Conditions><FilePathCondition Path="C:\\Tool\\*" /></Conditions></FilePathRule>';
     await open(page, policy(`<RuleCollection Type="Script" EnforcementMode="${mode}">${rule}</RuleCollection>`));
     for (const start of [() => pressSave(page), () => page.keyboard.press('Control+Shift+s')]) {
       await start();
@@ -97,6 +97,18 @@ test('E11: blocking every Store app stops the save, and either fix works', async
   await pressSave(page);
   await review(page).getByRole('button', { name: 'Set Programs to Audit only' }).click();
   expect(await finishSaving(page)).toContain('Type="Exe" EnforcementMode="AuditOnly"');
+});
+
+test('rule IDs that Windows would reject stop the save, and can be replaced', async ({ page }) => {
+  const id = '6ad2e4e0-1111-4a1b-8f0e-2b1f3c4d5e6f';
+  await open(page, SAMPLE.replace('922816cf-3a0f-4e0c-b8a9-0e5b0b1b8b11', id));
+  await pressSave(page);
+  await expect(review(page)).toContainText('Windows would reject it');
+  await expect(review(page)).toContainText('“Vendor X” has an ID');
+  await expect(review(page).getByRole('button', { name: 'Save policy' })).toHaveCount(0);
+  await review(page).getByRole('button', { name: 'Give it a new ID' }).click();
+  await expect(review(page)).toContainText('1 rule changed.');
+  expect((await finishSaving(page)).split(id)).toHaveLength(2);
 });
 
 test('a long review starts short and can show everything', async ({ page }) => {

@@ -2,7 +2,7 @@ import { findChanges, type Snapshot, takeSnapshot, type TypeChanges } from './ch
 import { type Condition, children, conditionKey, createElement, readCondition, writeCondition } from './conditions';
 import { createDefaultRule, missingDefaults } from './defaults';
 import { ruleName, typeTitle } from './names';
-import { createRule, type NewRule } from './newRule';
+import { createRule, newId, type NewRule } from './newRule';
 import { type Action, createCollection, type Mode, type PolicyDocument, type Rule, ruleFor } from './policy';
 
 /** Changes to make to a rule. Anything left out stays as it is. */
@@ -104,12 +104,7 @@ export class PolicyEditor {
 
     this.perform({
       description: `Edit “${ruleName(rule)}”`,
-      steps: [
-        {
-          apply: () => rule.element.replaceWith(updated),
-          reverse: () => updated.replaceWith(rule.element),
-        },
-      ],
+      steps: [replace(rule.element, updated)],
     });
     return ruleFor(updated);
   }
@@ -172,6 +167,18 @@ export class PolicyEditor {
     return { rules: added.map(ruleFor), nowAudited };
   }
 
+  /** Gives rules new IDs, as one undoable change. */
+  replaceIds(rules: Rule[]): void {
+    this.perform({
+      description: rules.length === 1 ? 'Give a rule a new ID' : `Give ${rules.length} rules new IDs`,
+      steps: rules.map((rule) => {
+        const updated = rule.element.cloneNode(true) as Element;
+        updated.setAttribute('Id', newId());
+        return replace(rule.element, updated);
+      }),
+    });
+  }
+
   undo(): void {
     const edit = this.undoStack.pop();
     if (edit) {
@@ -218,6 +225,13 @@ function insert(parent: Element, before: Node | null, node: Element): Step {
 /** AppLocker's schema puts a type's extra settings after all of its rules. */
 function insertRule(collection: Element, rule: Element): Step {
   return insert(collection, children(collection, 'RuleCollectionExtensions')[0] ?? null, rule);
+}
+
+function replace(current: Element, updated: Element): Step {
+  return {
+    apply: () => current.replaceWith(updated),
+    reverse: () => updated.replaceWith(current),
+  };
 }
 
 function remove(node: Element): Step {

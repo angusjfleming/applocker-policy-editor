@@ -13,14 +13,17 @@ const SHOWN_AT_FIRST = 100;
 interface ReviewDialogProps {
   editor: PolicyEditor;
   risks: LockoutRisk[];
+  /** Rules whose IDs would make Windows reject the policy. */
+  idProblems: Rule[];
   onSave: () => void;
   onCancel: () => void;
 }
 
 /** Shows what will be saved, and refuses to save a policy that could lock people out (tests E1, E3 and E11). */
-export function ReviewDialog({ editor, risks, onSave, onCancel }: ReviewDialogProps) {
+export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: ReviewDialogProps) {
   const version = editor.version;
   const changes = useMemo(() => editor.changesSinceSaved(), [editor, version]);
+  const canSave = risks.length === 0 && idProblems.length === 0;
   const riskyTypes = [...new Set(risks.map((risk) => risk.type))];
   const missing = KNOWN_TYPES.filter((type) => !editor.policy.findCollection(type));
   const summary = useRef<HTMLParagraphElement>(null);
@@ -38,13 +41,35 @@ export function ReviewDialog({ editor, risks, onSave, onCancel }: ReviewDialogPr
     <Dialog
       title="Review changes"
       wide
-      confirmText={risks.length === 0 ? 'Save policy' : undefined}
-      onConfirm={risks.length === 0 ? onSave : undefined}
+      confirmText={canSave ? 'Save policy' : undefined}
+      onConfirm={canSave ? onSave : undefined}
       onCancel={onCancel}
     >
       <p ref={summary} tabIndex={-1} className="review-summary">
-        {risks.length > 0 ? "This policy can't be saved yet, because it could lock people out." : summarise(changes)}
+        {risks.length > 0
+          ? "This policy can't be saved yet, because it could lock people out."
+          : idProblems.length > 0
+            ? "This policy can't be saved yet, because Windows would reject it."
+            : summarise(changes)}
       </p>
+
+      {idProblems.length > 0 && (
+        <section className="panel risk" aria-label="Problem with rule IDs">
+          <h3>Rule IDs</h3>
+          <p>
+            Every rule needs its own ID.{' '}
+            {idProblems.length === 1
+              ? `“${ruleName(idProblems[0]!)}” has an ID that is missing, invalid or used by another rule.`
+              : `${idProblems.length.toLocaleString('en-GB')} rules have IDs that are missing, invalid or used by another rule. The first is “${ruleName(idProblems[0]!)}”.`}{' '}
+            A new ID doesn't change what a rule does.
+          </p>
+          <div className="review-fixes">
+            <button type="button" className="primary" onClick={() => fix(() => editor.replaceIds(idProblems))}>
+              {idProblems.length === 1 ? 'Give it a new ID' : 'Give them new IDs'}
+            </button>
+          </div>
+        </section>
+      )}
 
       {riskyTypes.map((type) => {
         const found = risks.filter((risk) => risk.type === type);
