@@ -218,6 +218,9 @@ test('D11: nothing is cut off from 100% to 200% scaling at 1280 by 720', async (
     await details(page).getByRole('button', { name: 'Add exception' }).click();
     await noOverflow();
     await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Commands' }).click();
+    await noOverflow();
+    await page.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: /Installers/ }).click();
     await page.getByRole('button', { name: /Programs/ }).click();
   }
@@ -235,6 +238,9 @@ for (const theme of ['light', 'dark'] as const) {
       expect(problems).toEqual([]);
     };
     await check();
+    await page.getByRole('button', { name: 'Commands' }).click();
+    await check();
+    await page.getByRole('button', { name: 'Close' }).click();
     await open(page, REVIEW);
     await page.getByText('3 pairs of rules to check').click();
     await page.getByRole('button', { name: 'Tools', exact: true }).click();
@@ -247,6 +253,32 @@ for (const theme of ['light', 'dark'] as const) {
     await check();
   });
 }
+
+test('diagnostic commands can be copied, with or without a policy open', async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) },
+      configurable: true,
+    });
+  });
+  await page.getByRole('button', { name: 'Commands' }).click();
+  await page.getByRole('button', { name: 'Copy: Export the AppLocker event logs' }).click();
+  await expect(page.getByRole('dialog').getByText('Copied', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain('wevtutil epl');
+
+  // When the browser refuses, the command is left selected instead.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('refused'));
+  });
+  await page.getByRole('button', { name: 'Copy: Save the policy in effect' }).click();
+  await expect(page.getByText("It's selected, so press Ctrl+C.")).toBeVisible();
+  expect(await page.evaluate(() => getSelection()?.toString())).toContain('Get-AppLockerPolicy -Effective');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await open(page, SAMPLE);
+  await expect(page.getByRole('button', { name: 'Commands' })).toBeVisible();
+});
 
 test('F1: the chosen theme is remembered', async ({ page }) => {
   await page.getByLabel('Theme').selectOption('dark');

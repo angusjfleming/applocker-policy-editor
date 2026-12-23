@@ -1,4 +1,4 @@
-import { FilePlus2, FolderOpen, Redo2, Save, SaveAll, Undo2 } from 'lucide-react';
+import { FilePlus2, FolderOpen, Redo2, Save, SaveAll, Terminal, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { PolicyEditor } from '../policy/editor';
@@ -6,6 +6,7 @@ import { modeName, ruleName, typeTitle } from '../policy/names';
 import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
 import { findLockoutRisks } from '../policy/review';
+import { CommandsDialog } from './CommandsDialog';
 import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
 import { type OpenedPolicy, pickPolicy, readPolicy, savePolicy } from './policyFiles';
@@ -32,6 +33,7 @@ export function App() {
   const [message, setMessage] = useState<{ text: string; isProblem: boolean } | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [isDragging, setDragging] = useState(false);
+  const [isShowingCommands, setShowingCommands] = useState(false);
   const isAsking = useRef(false);
   const [theme, setTheme] = useTheme();
 
@@ -254,6 +256,10 @@ export function App() {
               </button>
             </>
           )}
+          <button type="button" onClick={() => setShowingCommands(true)}>
+            <Terminal size={16} aria-hidden />
+            Commands
+          </button>
           <select aria-label="Theme" value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
             <option value="system">Match system</option>
             <option value="light">Light</option>
@@ -383,6 +389,8 @@ export function App() {
           </div>
         </main>
       )}
+
+      {isShowingCommands && <CommandsDialog onClose={() => setShowingCommands(false)} />}
 
       {question && (
         <Dialog

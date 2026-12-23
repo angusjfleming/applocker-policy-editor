@@ -2,15 +2,17 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
 
 interface DialogProps {
   title: string;
-  confirmText: string;
+  /** Leave out, with onConfirm, for a dialog that only gives information. */
+  confirmText?: string;
   danger?: boolean;
+  wide?: boolean;
   children: ReactNode;
-  onConfirm: () => void;
+  onConfirm?: () => void;
   onCancel: () => void;
 }
 
 /** A modal dialog. The browser keeps the keyboard inside it and closes it on Escape. */
-export function Dialog({ title, confirmText, danger, children, onConfirm, onCancel }: DialogProps) {
+export function Dialog({ title, confirmText, danger, wide, children, onConfirm, onCancel }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -33,12 +35,13 @@ export function Dialog({ title, confirmText, danger, children, onConfirm, onCanc
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onConfirm();
+    onConfirm?.();
   };
 
   return (
     <dialog
       ref={ref}
+      className={wide ? 'wide' : undefined}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -49,11 +52,13 @@ export function Dialog({ title, confirmText, danger, children, onConfirm, onCanc
         <h2 id={titleId}>{title}</h2>
         <div className="dialog-body">{children}</div>
         <div className="dialog-actions">
-          <button type="submit" className={danger ? 'danger' : 'primary'}>
-            {confirmText}
-          </button>
+          {confirmText && (
+            <button type="submit" className={danger ? 'danger' : 'primary'}>
+              {confirmText}
+            </button>
+          )}
           <button ref={cancelRef} type="button" onClick={onCancel}>
-            Cancel
+            {confirmText ? 'Cancel' : 'Close'}
           </button>
         </div>
       </form>

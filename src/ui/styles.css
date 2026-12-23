@@ -49,6 +49,8 @@ body {
 
 h1,
 h2,
+h3,
+h4,
 p,
 ul,
 fieldset {
@@ -801,6 +803,48 @@ dialog {
   background: var(--page);
   color: var(--ink);
   overflow: auto;
+}
+
+dialog.wide {
+  width: min(52rem, calc(100vw - 2rem));
+}
+
+dialog.wide .dialog-actions {
+  position: sticky;
+  bottom: -1.25rem;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line);
+  background: var(--page);
+}
+
+.command-group {
+  margin-top: 1.75rem;
+}
+
+.command-group h3 {
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid var(--ink);
+  font-size: 1.1rem;
+}
+
+.command-group h4 {
+  font-size: 1rem;
+}
+
+.command-group li {
+  margin-top: 1rem;
+}
+
+.command-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.command-title button {
+  flex-shrink: 0;
 }
 
 dialog::backdrop {
