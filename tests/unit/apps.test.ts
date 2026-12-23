@@ -175,7 +175,7 @@ describe('making rules', () => {
     return { type: app.type, name: suggestName(condition), action: 'Allow', sid: EVERYONE, condition, ...change };
   };
 
-  it('goes no narrower than the file allows, and widens one part at a time', async () => {
+  it('widens one part at a time', async () => {
     const app = await read('signed.exe');
     expect(SCOPES.map((scope) => suggestName(conditionFor(app, 'publisher', scope)!))).toEqual([
       'Everything from CONTOSO, LTD',
@@ -183,8 +183,28 @@ describe('making rules', () => {
       'CONTOSO TOOLS®, CONTOSOTOOL.EXE from CONTOSO, LTD',
       'CONTOSO TOOLS®, CONTOSOTOOL.EXE 2.5.1.300 or later from CONTOSO, LTD',
     ]);
-    const script = conditionFor(await read('signed.ps1'), 'publisher', 'version');
-    expect(script).toMatchObject({ publisher: CONTOSO, product: '*', binary: '*', lowVersion: '*' });
+  });
+
+  it('never covers more than was asked for when a file lacks a detail', async () => {
+    const script = await read('signed.ps1');
+    const noVersion = await read('signed-no-version.exe');
+    for (const app of [script, noVersion]) {
+      expect(conditionFor(app, 'publisher', 'publisher')).toMatchObject({ publisher: CONTOSO, product: '*' });
+      for (const scope of ['product', 'file', 'version'] as const) {
+        expect(conditionFor(app, 'publisher', scope), `${app.name}, ${scope}`).toEqual({ kind: 'hash', hashes: [app.hash] });
+      }
+    }
+
+    const program = await read('signed.exe');
+    const lacking = (change: object): AppFile => ({ ...program, publisher: { ...program.publisher!, ...change } });
+    const kinds = (app: AppFile) => SCOPES.map((scope) => conditionFor(app, 'publisher', scope)!.kind);
+    expect(kinds(lacking({ binary: null }))).toEqual(['publisher', 'publisher', 'hash', 'hash']);
+    expect(kinds(lacking({ product: null }))).toEqual(['publisher', 'hash', 'hash', 'hash']);
+    expect(kinds(lacking({ version: null }))).toEqual(['publisher', 'publisher', 'publisher', 'hash']);
+
+    // Store apps have no hash or file name, and the package name alone already means only that app.
+    const storeApp = await read('signed.msix');
+    expect(conditionFor(storeApp, 'publisher', 'file')).toMatchObject({ product: storeApp.publisher!.product, lowVersion: '*' });
   });
 
   it('C9: every kind of new rule fits the AppLocker schema, and is one undo step', async () => {

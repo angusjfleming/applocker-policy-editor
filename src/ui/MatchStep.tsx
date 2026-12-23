@@ -1,6 +1,6 @@
 import type { AppFile, PublisherDetails } from '../apps/appFile';
 import { organisationName } from '../policy/names';
-import { availableScopes, type Scope } from '../policy/newRule';
+import { availableScopes, canUsePublisher, type Scope } from '../policy/newRule';
 import { PathField } from './ChooseStep';
 
 export type MatchBy = 'publisher' | 'hash' | 'path';
@@ -20,6 +20,7 @@ export function MatchStep({ apps, matchBy, onMatchBy, scope, onScope, path, onPa
   const only = apps.length === 1 ? apps[0]! : null;
   const signed = apps.filter((app) => app.publisher);
   const unsigned = apps.length - signed.length;
+  const lacking = signed.filter((app) => app.hash && !canUsePublisher(app, scope)).length;
   const onlyStoreApps = apps.every((app) => !app.hash);
 
   const options: { value: MatchBy; title: string; help: string; reason: string | null }[] = [
@@ -90,6 +91,19 @@ export function MatchStep({ apps, matchBy, onMatchBy, scope, onScope, path, onPa
             <p className="field">
               {unsigned === 1 ? "1 file isn't signed, so it" : `${unsigned} files aren't signed, so they`} will be
               matched by file hash.
+            </p>
+          )}
+          {!only && lacking > 0 && (
+            <p className="field">
+              {lacking === 1 ? "1 signed file doesn't" : `${lacking} signed files don't`} give the{' '}
+              {scope === 'product' ? 'product name' : 'product and file name'} this needs, so{' '}
+              {lacking === 1 ? 'it' : 'they'} will be matched by file hash.
+            </p>
+          )}
+          {only?.publisher && !canUsePublisher(only, 'product') && (
+            <p className="field">
+              This file doesn't give a product name, so a publisher rule can only cover everything from{' '}
+              {organisationName(only.publisher.publisher)}. To cover just this file, use its hash.
             </p>
           )}
           <p className="quiet field">

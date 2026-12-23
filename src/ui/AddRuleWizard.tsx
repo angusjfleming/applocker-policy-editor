@@ -6,7 +6,7 @@ import { parseStoreApps } from '../apps/storeApps';
 import { type Condition, conditionKey } from '../policy/conditions';
 import type { PolicyEditor } from '../policy/editor';
 import { typeTitle } from '../policy/names';
-import { availableScopes, conditionFor, type NewRule, type Scope, suggestName } from '../policy/newRule';
+import { availableScopes, canUsePublisher, conditionFor, type NewRule, type Scope, suggestName } from '../policy/newRule';
 import { findPathProblem } from '../policy/paths';
 import { type Action, EVERYONE, type Rule } from '../policy/policy';
 import { AccountFields, useAccountChoice } from './AccountFields';
@@ -135,9 +135,11 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
       }
       // Start with the narrowest rule that still works after an update. An installer's file name is a
       // code that changes with every release, and several files are easier to manage by product.
+      // Allowing everything from a publisher is never the starting choice.
       const [only] = apps.length === 1 ? apps : [];
-      setMatchBy(apps.some((app) => app.publisher) ? 'publisher' : 'hash');
-      setScope(only?.publisher && only.type !== 'Msi' ? availableScopes(only.publisher, only.type === 'Appx').at(-1)! : 'product');
+      setMatchBy(apps.some((app) => canUsePublisher(app, 'product')) ? 'publisher' : 'hash');
+      const scopes = only?.publisher ? availableScopes(only.publisher, only.type === 'Appx') : [];
+      setScope(only?.type === 'Msi' && scopes.includes('product') ? 'product' : (scopes.at(-1) ?? 'product'));
       setName(null);
       setProblem(null);
       setStep('match');

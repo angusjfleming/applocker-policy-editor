@@ -101,6 +101,32 @@ test('C4: several files get rules of the right types in one go', async ({ page }
   await expect(counts).toHaveText(['4', '4', '5', '1', '1']);
 });
 
+test('files without enough details for the chosen scope use their hash, never the whole publisher', async ({ page }) => {
+  await choose(page, 'signed.exe', 'signed-no-version.exe', 'signed.ps1');
+  await next(page);
+  const note = "2 signed files don't give the product";
+  await expect(wizard(page)).toContainText(note);
+  await wizard(page).getByLabel('Only these files, any version').check();
+  await expect(wizard(page)).toContainText(note);
+  await next(page);
+  await wizard(page).getByText('Show the 3 rules').click();
+  await expect(wizard(page).locator('.drafts')).toContainText('signed-no-version.exe');
+  await expect(wizard(page).locator('.drafts')).toContainText('signed.ps1');
+  await expect(wizard(page).locator('.drafts')).not.toContainText('Everything from');
+
+  await wizard(page).getByRole('button', { name: 'Back' }).click();
+  await wizard(page).getByLabel('Everything from the same publishers').check();
+  await expect(wizard(page)).not.toContainText(note);
+});
+
+test('a single file without a product starts on its hash', async ({ page }) => {
+  await choose(page, 'signed.ps1');
+  await next(page);
+  await expect(wizard(page).getByRole('radio', { name: /File hash/ })).toBeChecked();
+  await wizard(page).getByRole('radio', { name: /Publisher/ }).check();
+  await expect(wizard(page)).toContainText('can only cover everything from CONTOSO, LTD');
+});
+
 test('C5: Store app rules come from a package or a pasted list, by publisher only', async ({ page }) => {
   await choose(page, 'signed.msix');
   await next(page);
