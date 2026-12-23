@@ -100,16 +100,12 @@ export class PolicyEditor {
   }
 
   deleteRule(rule: Rule): void {
-    const { element } = rule;
-    const parent = element.parentElement;
-    if (!parent) {
-      throw new Error('The rule is not in this policy.');
-    }
-    const restore = insert(parent, element.nextSibling, element);
-    this.perform({
-      description: `Delete “${ruleName(rule)}”`,
-      steps: [{ apply: restore.reverse, reverse: restore.apply }],
-    });
+    this.deleteRules([rule], `Delete “${ruleName(rule)}”`);
+  }
+
+  /** Deletes several rules as one undoable change. */
+  deleteRules(rules: Rule[], description: string): void {
+    this.perform({ description, steps: rules.map((rule) => remove(rule.element)) });
   }
 
   /** Adds whichever default rules are missing, as one undoable change. */
@@ -166,6 +162,22 @@ function insert(parent: Element, before: Node | null, node: Element): Step {
   return {
     apply: () => void parent.insertBefore(node, before),
     reverse: () => node.remove(),
+  };
+}
+
+function remove(node: Element): Step {
+  let undoRemoval: (() => void) | null = null;
+  return {
+    apply: () => {
+      const parent = node.parentElement;
+      if (!parent) {
+        throw new Error('The rule is not in this policy.');
+      }
+      // Looked up now, because an earlier step may have removed the neighbour.
+      undoRemoval = insert(parent, node.nextSibling, node).apply;
+      node.remove();
+    },
+    reverse: () => undoRemoval?.(),
   };
 }
 

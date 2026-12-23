@@ -6,6 +6,7 @@ import { PolicyEditor } from '../../src/policy/editor';
 import { decodePolicy } from '../../src/policy/files';
 import { filterRules } from '../../src/policy/filter';
 import { describeCondition } from '../../src/policy/names';
+import { allRules, createStartingPolicy } from '../../src/policy/newPolicy';
 import { OverlapIndex } from '../../src/policy/overlapIndex';
 import { findPathProblem, isUserWritable } from '../../src/policy/paths';
 import { type Action, KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../../src/policy/policy';
@@ -269,6 +270,36 @@ describe('editing', () => {
     const ids = safePolicy().policy.collections.flatMap((c) => c.rules.map((r) => r.id));
     expect(new Set(ids).size).toBe(ids.length);
     ids.forEach((id) => expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
+  });
+});
+
+describe('a new policy', () => {
+  it('starts with the defaults in Audit only, with DLLs left alone', () => {
+    const policy = createStartingPolicy();
+    expect(policy.collections.map((c) => [c.type, c.mode, c.rules.length])).toEqual([
+      ['Exe', 'AuditOnly', 3], ['Msi', 'AuditOnly', 3], ['Script', 'AuditOnly', 3], ['Appx', 'AuditOnly', 1],
+      ['Dll', 'NotConfigured', 0],
+    ]);
+    expect(findLockoutRisks(policy)).toEqual([]);
+  });
+
+  it('is safe to turn on as it is', () => {
+    const editor = new PolicyEditor(createStartingPolicy());
+    ['Exe', 'Msi', 'Script', 'Appx'].forEach((type) => editor.setMode(type, 'Enabled'));
+    expect(findLockoutRisks(editor.policy)).toEqual([]);
+  });
+
+  it('removing the defaults is one change, and undo puts every rule back in order', () => {
+    const editor = new PolicyEditor(createStartingPolicy());
+    const before = editor.policy.toXml();
+    editor.deleteRules(allRules(editor.policy), 'Remove default rules');
+    expect(allRules(editor.policy)).toEqual([]);
+    const removed = editor.policy.toXml();
+    editor.undo();
+    expect(editor.policy.toXml()).toBe(before);
+    expect(editor.undoDescription).toBeNull();
+    editor.redo();
+    expect(editor.policy.toXml()).toBe(removed);
   });
 });
 

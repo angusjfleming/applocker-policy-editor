@@ -323,10 +323,19 @@ header :focus-visible {
 
 .message {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
   padding: 0.55rem 1rem;
   background: var(--selected);
+}
+
+.message-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .message.risk {

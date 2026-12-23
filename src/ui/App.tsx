@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { flushSync } from 'react-dom';
 import { PolicyEditor } from '../policy/editor';
 import { modeName, ruleName, typeTitle } from '../policy/names';
+import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
 import { findLockoutRisks } from '../policy/review';
 import { Dialog } from './Dialog';
@@ -14,6 +15,8 @@ interface OpenFile {
   editor: PolicyEditor;
   name: string;
   handle: OpenedPolicy['handle'];
+  /** The default rules a new policy began with, until the person keeps or removes them. */
+  startingRules: Rule[];
 }
 
 type Question = Parameters<Confirm>[0] & { answer: (agreed: boolean) => void };
@@ -61,8 +64,8 @@ export function App() {
     }
   }, []);
 
-  const show = useCallback((opened: OpenedPolicy) => {
-    setFile({ editor: new PolicyEditor(opened.policy), name: opened.name, handle: opened.handle });
+  const show = useCallback((opened: OpenedPolicy, startingRules: Rule[] = []) => {
+    setFile({ editor: new PolicyEditor(opened.policy), name: opened.name, handle: opened.handle, startingRules });
     setSelected(null);
     const first = opened.policy.collections.find((c) => c.rules.length > 0);
     setType(first?.type ?? 'Exe');
@@ -100,7 +103,10 @@ export function App() {
     [attempt, mayDiscard, show],
   );
 
-  const startNew = () => show({ policy: PolicyDocument.createEmpty(), name: 'applocker-policy.xml', handle: null });
+  const startNew = () => {
+    const policy = createStartingPolicy();
+    show({ policy, name: 'applocker-policy.xml', handle: null }, allRules(policy));
+  };
 
   const save = useCallback(
     (asNew: boolean) =>
@@ -168,6 +174,12 @@ export function App() {
   }, [editor, type, selected, version]);
 
   const risks = useMemo(() => (editor ? findLockoutRisks(editor.policy) : []), [editor, version]);
+
+  // Defaults the person has since edited are theirs now, so removing the defaults leaves those alone.
+  const removableDefaults = useMemo(() => {
+    const present = new Set(editor ? allRules(editor.policy) : []);
+    return file?.startingRules.filter((rule) => present.has(rule)) ?? [];
+  }, [editor, file?.startingRules, version]);
 
   const deleteRule = async (rule: Rule) => {
     const agreed = await confirm({
@@ -251,6 +263,26 @@ export function App() {
           </>
         )}
       </div>
+
+      {editor && removableDefaults.length > 0 && (
+        <section className="message" aria-label="Default rules">
+          <span>
+            This new policy starts with Microsoft's default rules, which keep Windows and installed apps working. They
+            are in Audit only, so nothing is blocked yet.
+          </span>
+          <span className="message-actions">
+            <button
+              type="button"
+              onClick={() => editor.deleteRules(removableDefaults, 'Remove default rules')}
+            >
+              Remove default rules
+            </button>
+            <button type="button" className="link" onClick={() => setFile({ ...file!, startingRules: [] })}>
+              Keep them
+            </button>
+          </span>
+        </section>
+      )}
 
       {editor ? (
         <div className={current ? 'workspace has-details' : 'workspace'}>

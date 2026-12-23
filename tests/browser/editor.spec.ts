@@ -120,7 +120,7 @@ test('D4: delete asks first, and undo restores the rule', async ({ page }) => {
 });
 
 test('E1 and E11: lockout risks appear and default rules clear them', async ({ page }) => {
-  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  await open(page, { name: 'empty.xml', mimeType: 'text/xml', buffer: Buffer.from('<AppLockerPolicy Version="1" />') });
   await page.getByRole('button', { name: 'Add default rules' }).click();
   const storeApps = page.getByRole('button', { name: /Store apps/ });
   await expect(storeApps).toContainText('Needs attention');
@@ -128,6 +128,26 @@ test('E1 and E11: lockout risks appear and default rules clear them', async ({ p
   await expect(page.getByText('Every Store app would be blocked')).toBeVisible();
   await page.getByRole('button', { name: 'Add default rules' }).click();
   await expect(page.getByText('Needs attention')).toHaveCount(0);
+});
+
+test('a new policy starts with default rules, which one click removes', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(3);
+  await expect(page.getByLabel('Audit only')).toBeChecked();
+
+  // A default that has been edited belongs to the person, so it stays.
+  await page.getByRole('button', { name: /for administrators/ }).click();
+  await details(page).getByLabel('Name', { exact: true }).fill('My own rule');
+  await page.getByRole('button', { name: 'Remove default rules' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody')).toContainText('My own rule');
+  await expect(page.getByRole('button', { name: 'Remove default rules' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Keep them' }).click();
+  await expect(page.getByRole('button', { name: 'Remove default rules' })).toHaveCount(0);
+  await expect(page.locator('tbody tr')).toHaveCount(3);
 });
 
 test('D7, D8 and D9: warnings, search and filters', async ({ page }) => {
