@@ -85,6 +85,12 @@ export function LogPage(props: LogPageProps) {
           may be missing.
         </p>
       )}
+      {log.hasLostCharacters && (
+        <p className="panel">
+          Some characters, such as ®, were lost when this log was exported. Apps that depend on them show as Can't tell.
+          To avoid this, use “Export the AppLocker events as XML” under Commands, or open the .evtx file.
+        </p>
+      )}
       {notEnforced.length > 0 && (
         <p className="panel">
           Rules for {listOf(notEnforced)} are in Audit only, so nothing below is blocked until you choose Enabled.

@@ -1,7 +1,7 @@
 import { accountName } from './accounts';
 import type { Condition, HashCondition, PathCondition, PublisherCondition } from './conditions';
 import { compareVersions, isValidVersion, parseVersion } from './coverage';
-import type { LoggedApp } from './events';
+import { type LoggedApp, LOST_CHARACTER } from './events';
 import { ruleName, typePlural } from './names';
 import { EVERYONE, type PolicyDocument, type Rule } from './policy';
 
@@ -227,7 +227,11 @@ function publisherMatches(condition: PublisherCondition, app: LoggedApp): Answer
   }
   // An asterisk only means "any" on its own in these two fields:
   // https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/understanding-the-publisher-rule-condition-in-applocker
-  if (!isAnyOrSame(condition.publisher, signature.publisher) || !isAnyOrSame(condition.product, signature.product)) {
+  const names = [
+    compareNames(condition.publisher, signature.publisher),
+    compareNames(condition.product, signature.product),
+  ];
+  if (names.includes('different')) {
     return NO;
   }
 
@@ -241,20 +245,32 @@ function publisherMatches(condition: PublisherCondition, app: LoggedApp): Answer
     }
   }
 
-  if (condition.binary !== '?' && !isAnyOrSame(condition.binary, signature.binary)) {
+  const binary = condition.binary === '?' ? 'same' : compareNames(condition.binary, signature.binary);
+  if (binary === 'different') {
     // Microsoft says part of a file name matches too, but not exactly how, so that is never treated as certain.
     return matchesWildcards(condition.binary.toLowerCase().replaceAll('?', '*'), signature.binary.toLowerCase()) ||
       signature.binary.toLowerCase().includes(condition.binary.toLowerCase())
       ? unsure('The rule names only part of the file name.')
       : NO;
   }
+  if (binary === 'unclear' || names.includes('unclear')) {
+    return unsure(LOST_CHARACTERS);
+  }
   return version || (condition.lowVersion === '*' && condition.highVersion === '*')
     ? YES
     : unsure("The log doesn't give the file's version.");
 }
 
-function isAnyOrSame(wanted: string, actual: string): boolean {
-  return wanted === '*' || wanted.toUpperCase() === actual.toUpperCase();
+const LOST_CHARACTERS = 'Some characters in its details were lost when the log was exported.';
+
+function compareNames(wanted: string, actual: string): 'same' | 'different' | 'unclear' {
+  if (wanted === '*' || wanted.toUpperCase() === actual.toUpperCase()) {
+    return 'same';
+  }
+  const couldBe =
+    actual.includes(LOST_CHARACTER) &&
+    matchesWildcards(actual.toUpperCase().replaceAll(LOST_CHARACTER, '*'), wanted.toUpperCase());
+  return couldBe ? 'unclear' : 'different';
 }
 
 function pathMatches(condition: PathCondition, app: LoggedApp): Answer {
@@ -271,8 +287,8 @@ function pathMatches(condition: PathCondition, app: LoggedApp): Answer {
   }
 
   const patterns = expand(withDriveVariable(wanted, systemDrive(app)));
-  if ([...places, ...patterns].some((place) => SHORT_NAME.test(place))) {
-    return shortNameMatches(patterns, places);
+  if ([...places, ...patterns].some((place) => UNCLEAR_NAME.test(place))) {
+    return unclearNameMatches(patterns, places);
   }
   const matched = places.filter((place) => patterns.some((p) => matchesWildcards(p.replaceAll('?', '*'), place)));
   if (matched.length === 0) {
@@ -286,20 +302,20 @@ function pathMatches(condition: PathCondition, app: LoggedApp): Answer {
     : unsure("The log doesn't show which of two Windows folders the file is in, and the rule covers only one.");
 }
 
-/** A name shortened by Windows for old programs, such as "hello-~1.exe". */
-const SHORT_NAME = /[^\\]*~\d[^\\]*/;
+/** A name shortened by Windows for old programs, such as "hello-~1.exe", or one that lost characters on export. */
+const UNCLEAR_NAME = /[^\\]*(~\d|\ufffd)[^\\]*/;
 
 /**
  * Windows sometimes logs a shortened name, which can't be turned back into the real one. Rules that use
- * one aren't enforced either, so only the folders before it can be compared:
+ * one aren't enforced either, so only the folders before it can be compared. Lost characters are the same:
  * https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/understanding-the-path-rule-condition-in-applocker
  */
-function shortNameMatches(patterns: string[], places: string[]): Answer {
-  const known = (path: string) => path.slice(0, SHORT_NAME.exec(path)?.index ?? path.length);
+function unclearNameMatches(patterns: string[], places: string[]): Answer {
+  const known = (path: string) => path.slice(0, UNCLEAR_NAME.exec(path)?.index ?? path.length);
   const answers = places.map((place) => {
     const folder = known(place);
     const isCertain = patterns.some(
-      (p) => p.indexOf('*') === p.length - 1 && !SHORT_NAME.test(p) && folder.startsWith(p.slice(0, -1)),
+      (p) => p.indexOf('*') === p.length - 1 && !UNCLEAR_NAME.test(p) && folder.startsWith(p.slice(0, -1)),
     );
     const isPossible = patterns.some((p) => {
       const start = known(p).split(/[*?]/)[0]!;
@@ -313,7 +329,11 @@ function shortNameMatches(patterns: string[], places: string[]): Answer {
   }
   return answers.every((answer) => answer === false)
     ? NO
-    : unsure('The path is shortened, as in “NAME~1”, so it may not match the way it looks.');
+    : unsure(
+        places.some((place) => place.includes(LOST_CHARACTER))
+          ? LOST_CHARACTERS
+          : 'The path is shortened, as in “NAME~1”, so it may not match the way it looks.',
+      );
 }
 
 /**

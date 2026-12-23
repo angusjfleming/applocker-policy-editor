@@ -77,6 +77,13 @@ test('reads an .evtx file and says when part of it is damaged', async ({ page })
   await expect(page.getByText("1 part of this log couldn't be read")).toBeVisible();
 });
 
+test('says when an export lost characters', async ({ page }) => {
+  await check(page, LOG);
+  await expect(page.getByText('were lost when this log was exported')).toHaveCount(0);
+  await check(page, LOG.replace('REPORT\\REPORT', 'REPORT\ufffd\\REPORT'));
+  await expect(page.getByText('were lost when this log was exported')).toBeVisible();
+});
+
 test('J4: a bad log is explained and leaves the open policy alone', async ({ page }) => {
   for (const [xml, reason] of [
     [LOG.slice(0, -30), 'not valid XML'],

@@ -39,11 +39,16 @@ export interface EventLog {
   skippedCount: number;
   /** Damaged parts of an .evtx file, each of which may hold several events. */
   unreadableCount: number;
+  /** Whether an export replaced characters such as ® in a path or publisher, so they can't be recovered. */
+  hasLostCharacters: boolean;
   first: Date | null;
   last: Date | null;
   /** The AppLocker logs that have at least one event in the file. */
   logs: Set<string>;
 }
+
+/** What text conversion leaves behind when it doesn't recognise a character. */
+export const LOST_CHARACTER = '\ufffd';
 
 export class EventLogError extends Error {}
 
@@ -127,6 +132,7 @@ export function readEventLog(bytes: Uint8Array, text: string): EventLog {
     checkedCount,
     skippedCount: applocker.length - checkedCount,
     unreadableCount,
+    hasLostCharacters: [...apps.values()].some((app) => app.key.includes(LOST_CHARACTER)),
     first,
     last,
     logs,

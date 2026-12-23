@@ -209,6 +209,22 @@ describe('checking apps against a policy', () => {
     expect(outcome(policy(rule(path('*')) + rule(path('C:\\LONGFO~1\\*'), { action: 'Deny' })), { path: '%OSDRIVE%\\LONG FOLDER\\A.EXE' })).toBe('unsure');
   });
 
+  it('J3: does not guess at characters an export lost', () => {
+    const file = { path: '%OSDRIVE%\\CAF\ufffd\\A.EXE', signature: 'O=M\\WINDOWS\ufffd SYSTEM\\A.EXE\\1.0.0.0' };
+    expect(read(eventLog(event(file))).hasLostCharacters).toBe(true);
+    expect(read(eventLog(event({ signature: 'O=M\\WINDOWS® SYSTEM\\A.EXE\\1.0.0.0' }))).hasLostCharacters).toBe(false);
+    const product = publisher('O=M', 'WINDOWS® SYSTEM');
+    expect(outcome(policy(rule(path('*')) + rule(product, { action: 'Deny' })), file)).toBe('unsure');
+    expect(judge(policy(rule(product)), file)).toMatchObject({
+      outcome: 'unsure',
+      reason: expect.stringContaining('were lost'),
+    });
+    expect(outcome(policy(rule(publisher('O=M', 'OFFICE® SYSTEM'))), file)).toBe('blocked');
+    expect(outcome(policy(rule(publisher('O=M'))), file)).toBe('allowed');
+    expect(outcome(policy(rule(path('C:\\Café\\*'))), file)).toBe('unsure');
+    expect(outcome(policy(rule(path('D:\\Tools\\*'))), file)).toBe('blocked');
+  });
+
   it('J3: cannot judge a script by its hash when Windows left the hash empty', () => {
     const script = { id: 8007, type: 'SCRIPT', path: 'C:\\A.PS1', hash: '' };
     expect(judge(policy(rule(hash(`0x${HASH}`)), 'Script'), script)).toMatchObject({
