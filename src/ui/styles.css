@@ -646,6 +646,81 @@ tbody tr.selected {
   margin-top: 1rem;
 }
 
+/* Event log check */
+
+.log-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.log-about {
+  max-width: 44rem;
+  margin: 0.75rem 0 1.25rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.log-results td {
+  vertical-align: top;
+}
+
+.log-results tbody tr {
+  cursor: default;
+}
+
+.log-results td:first-child {
+  width: 50%;
+}
+
+.log-results strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.log-results .link {
+  margin-left: -0.25rem;
+  font-size: 0.8rem;
+}
+
+.log-coverage {
+  margin-top: 1rem;
+}
+
+.groups ul {
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.groups label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.groups label span {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.nav-log {
+  margin-top: 0.75rem;
+}
+
+.nav-log .type-name,
+.nav-log .quiet {
+  grid-column: 2 / -1;
+}
+
+.nav-log .quiet {
+  overflow-wrap: anywhere;
+}
+
 /* Rule details */
 
 .details {
@@ -746,14 +821,6 @@ section.details {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  /* Keeps the preview note to its own height. */
-  grid-template-rows: auto 1fr;
-}
-
-.preview {
-  grid-column: 1 / -1;
-  padding: 0.75rem 1.25rem;
-  background: var(--note);
 }
 
 .drop-zone {

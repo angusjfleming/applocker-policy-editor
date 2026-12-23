@@ -4,7 +4,7 @@ import { typePlural } from './names';
 import { createRule } from './newRule';
 import { EVERYONE, type RuleCollection } from './policy';
 
-const ADMINISTRATORS = 'S-1-5-32-544';
+export const ADMINISTRATORS = 'S-1-5-32-544';
 
 export interface DefaultRule {
   name: string;

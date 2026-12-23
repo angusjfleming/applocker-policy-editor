@@ -1,17 +1,20 @@
-import { FilePlus2, FolderOpen, Redo2, Save, SaveAll, Terminal, Undo2 } from 'lucide-react';
+import { FilePlus2, FolderOpen, ListChecks, Redo2, Save, SaveAll, Terminal, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { PolicyEditor } from '../policy/editor';
 import { droppedFiles } from '../apps/collect';
+import { EventLogError } from '../policy/events';
 import { modeName, ruleName, typeTitle } from '../policy/names';
 import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
+import type { Memberships } from '../policy/replay';
 import { findIdProblems, findLockoutRisks } from '../policy/review';
 import { AddRuleWizard } from './AddRuleWizard';
 import { CommandsDialog } from './CommandsDialog';
 import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
-import { nameForCopy, type OpenedPolicy, pickPolicy, readPolicy, type SavedPolicy, savePolicy } from './policyFiles';
+import { LogPage } from './LogPage';
+import { nameForCopy, type OpenedLog, type OpenedPolicy, pickEventLog, pickPolicy, readPolicy, type SavedPolicy, savePolicy } from './policyFiles';
 import { ReviewDialog } from './ReviewDialog';
 import { type Confirm, RuleDetails } from './RuleDetails';
 import { type Theme, useTheme } from './theme';
@@ -42,6 +45,9 @@ export function App() {
   const [wizardFiles, setWizardFiles] = useState<File[] | null>(null);
   const [isDragging, setDragging] = useState(false);
   const [isShowingCommands, setShowingCommands] = useState(false);
+  const [log, setLog] = useState<OpenedLog | null>(null);
+  const [memberships, setMemberships] = useState<Memberships>(new Map());
+  const [isShowingLog, setShowingLog] = useState(false);
   /** Set while the review is open. `asNew` is true when the person chose Save as. */
   const [review, setReview] = useState<{ asNew: boolean } | null>(null);
   const isAsking = useRef(false);
@@ -72,7 +78,7 @@ export function App() {
       await work();
     } catch (error) {
       const reason =
-        error instanceof PolicyFormatError
+        error instanceof PolicyFormatError || error instanceof EventLogError
           ? error.message
           : 'The browser could not use the file. It may be in use, moved or read-only. Check it and try again.';
       setMessage({ text: `${failure} ${reason}`, isProblem: true });
@@ -83,6 +89,7 @@ export function App() {
     const editor = new PolicyEditor(opened.policy, startingRules !== undefined);
     setFile({ editor, name: opened.name, saveAs, handle: null, startingRules: startingRules ?? [] });
     setSelected(null);
+    setShowingLog(false);
     const first = opened.policy.collections.find((c) => c.rules.length > 0);
     setType(first?.type ?? 'Exe');
   }, []);
@@ -118,6 +125,17 @@ export function App() {
       }),
     [attempt, mayDiscard, show],
   );
+
+  const checkLog = () =>
+    attempt("That event log couldn't be checked.", async () => {
+      const opened = await pickEventLog();
+      if (opened) {
+        setLog(opened);
+        setMemberships(new Map());
+        setSelected(null);
+        setShowingLog(true);
+      }
+    });
 
   const startNew = () => {
     const policy = createStartingPolicy();
@@ -282,6 +300,12 @@ export function App() {
               </button>
             </>
           )}
+          {file && (
+            <button type="button" onClick={() => void checkLog()}>
+              <ListChecks size={16} aria-hidden />
+              Check event log
+            </button>
+          )}
           <button type="button" onClick={() => setShowingCommands(true)}>
             <Terminal size={16} aria-hidden />
             Commands
@@ -342,10 +366,11 @@ export function App() {
                   <li key={option}>
                     <button
                       type="button"
-                      aria-current={option === type ? 'page' : undefined}
+                      aria-current={option === type && !isShowingLog ? 'page' : undefined}
                       onClick={() => {
                         setType(option);
                         setSelected(null);
+                        setShowingLog(false);
                       }}
                     >
                       <span className={`type-icon ${effectOf(collection)}`}>
@@ -360,17 +385,51 @@ export function App() {
                 );
               })}
             </ul>
+            {log && (
+              <button
+                type="button"
+                className="nav-log"
+                aria-current={isShowingLog ? 'page' : undefined}
+                onClick={() => {
+                  setSelected(null);
+                  setShowingLog(true);
+                }}
+              >
+                <span className="type-icon off">
+                  <ListChecks size={20} aria-hidden />
+                </span>
+                <span className="type-name">Event log check</span>
+                <span className="quiet">{log.name}</span>
+              </button>
+            )}
           </nav>
-          <main key={type}>
-            <TypePage
-              type={type}
-              editor={editor}
-              risks={risks.filter((risk) => risk.type === type)}
-              selected={current}
-              onSelect={setSelected}
-              onAdd={() => setWizardFiles([])}
-            />
-          </main>
+          {log && isShowingLog ? (
+            <main key={`log-${log.name}`}>
+              <LogPage
+                opened={log}
+                editor={editor}
+                memberships={memberships}
+                selected={current}
+                onMembershipsChange={setMemberships}
+                onSelect={(ruleType, rule) => {
+                  setType(ruleType);
+                  setSelected(rule);
+                }}
+                onChooseLog={() => void checkLog()}
+              />
+            </main>
+          ) : (
+            <main key={type}>
+              <TypePage
+                type={type}
+                editor={editor}
+                risks={risks.filter((risk) => risk.type === type)}
+                selected={current}
+                onSelect={setSelected}
+                onAdd={() => setWizardFiles([])}
+              />
+            </main>
+          )}
           {current ? (
             <RuleDetails
               key={`${type}-${current.id}`}
@@ -390,10 +449,6 @@ export function App() {
         </div>
       ) : (
         <main className="start">
-          <p className="preview">
-            <strong>This is a preview.</strong> Testing on a clean Windows virtual machine isn't finished. Try each
-            policy on a test PC, in Audit only, before you rely on it.
-          </p>
           <div className={isDragging ? 'drop-zone dragging' : 'drop-zone'}>
             <h1>Open an AppLocker policy</h1>
             <p>{isDragging ? 'Let go to open this file' : 'Drop a policy file here, or choose one.'}</p>
