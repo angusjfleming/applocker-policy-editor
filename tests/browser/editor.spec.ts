@@ -391,3 +391,18 @@ test('a downloaded copy has a different name from the opened file', async ({ pag
     expect((await download).suggestedFilename()).toBe(copy);
   }
 });
+
+test('DLL rules warn about the event log only while they are in use', async ({ page }) => {
+  await open(page, SAMPLE);
+  const warning = page.getByText('DLL events can push program events out of the event log');
+  await expect(warning).toHaveCount(0);
+  await page.getByRole('button', { name: /^DLLs/ }).click();
+  await expect(warning).toHaveCount(0);
+  await page.getByLabel('Audit only').check({ force: true });
+  await warning.click();
+  await expect(page.getByText('wevtutil sl "Microsoft-Windows-AppLocker/EXE and DLL" /ms:104857600')).toBeVisible();
+  await page.evaluate(axe.source);
+  const problems = await page.evaluate(async () =>
+    (await (window as unknown as { axe: typeof axe }).axe.run()).violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`));
+  expect(problems).toEqual([]);
+});

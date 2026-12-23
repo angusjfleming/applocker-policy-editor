@@ -6,6 +6,13 @@ export interface Command {
 }
 
 /**
+ * Makes the log that programs and DLLs share 100 MB. Its usual limit is about 1 MB, which DLL events
+ * filled within seconds on Windows 11. Kept out of the list below because it changes a setting:
+ * https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil
+ */
+export const ENLARGE_LOG_COMMAND = 'wevtutil sl "Microsoft-Windows-AppLocker/EXE and DLL" /ms:104857600';
+
+/**
  * PowerShell commands for finding out what AppLocker is doing on a PC. They only read, or save
  * files to Downloads, so nobody can break a PC by trying one. Each is based on Microsoft's
  * documentation for the AppLocker cmdlets, wevtutil and the AppLocker event logs.

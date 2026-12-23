@@ -553,6 +553,11 @@ main {
   background: var(--note);
 }
 
+.panel.notes > p,
+.panel.notes .command-title {
+  margin: 0.5rem 0;
+}
+
 .panel.notes ul {
   max-height: 16rem;
   overflow: auto;
