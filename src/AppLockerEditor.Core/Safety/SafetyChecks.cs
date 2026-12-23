@@ -15,21 +15,13 @@ public sealed record SafetyFinding(string CollectionType, FindingSeverity Severi
 
 /// <summary>
 /// Checks run before a policy is applied, to prevent changes that would stop Windows or the
-/// user's own apps from starting. Based on the acceptance tests E1 and E2.
+/// user's own apps from starting. Based on the acceptance tests E1, E2 and E11.
 /// </summary>
 public static class SafetyChecks
 {
-    /// <summary>Default allow paths that every enforced collection needs (test E1).</summary>
-    public static readonly IReadOnlyList<string> RequiredDefaultPaths = new[]
-    {
-        @"%WINDIR%\*",
-        @"%PROGRAMFILES%\*",
-        @"%PROGRAMFILES(X86)%\*",
-    };
-
     /// <summary>
-    /// Returns findings for every collection that is set to Enabled.
-    /// Collections in Audit only mode do not block anything, so they are not checked here.
+    /// Returns findings for every collection AppLocker would enforce, including collections left
+    /// as Not configured that contain rules. Audit only collections do not block anything.
     /// </summary>
     /// <param name="policy">The policy about to be applied.</param>
     /// <param name="currentIdentitySids">SIDs for the signed-in user and their groups.</param>
@@ -40,64 +32,48 @@ public static class SafetyChecks
             Rule.Everyone,
         };
 
-        var findings = new List<SafetyFinding>();
+        var findings = CheckWindowsAndStoreApps(policy).ToList();
 
-        foreach (var collection in policy.Collections)
+        foreach (var collection in policy.Collections.Where(c => c.IsEnforced))
         {
-            if (!string.Equals(collection.EnforcementMode, RuleCollection.Enabled, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var allowPaths = collection.Rules
-                .Where(r => r.Kind == "FilePathRule" && r.Action == Rule.Allow && r.PathCondition is not null)
-                .Select(r => r.PathCondition!)
-                .ToList();
-
-            foreach (var required in RequiredDefaultPaths)
-            {
-                if (!allowPaths.Any(p => string.Equals(p, required, StringComparison.OrdinalIgnoreCase)))
-                {
-                    findings.Add(new SafetyFinding(
-                        collection.Type,
-                        FindingSeverity.Block,
-                        $"The {collection.Type} collection is Enabled but has no allow rule for {required}. " +
-                        "Without it, Windows components in this folder would be blocked. Add the default rule to continue."));
-                }
-            }
-
-            var coversUser = collection.Rules.Any(r =>
-                r.Action == Rule.Allow && identities.Contains(r.UserOrGroupSid));
-
-            if (!coversUser)
+            if (!collection.Rules.Any(r => r.Action == Rule.Allow && identities.Contains(r.UserOrGroupSid)))
             {
                 findings.Add(new SafetyFinding(
                     collection.Type,
                     FindingSeverity.Block,
-                    $"The {collection.Type} collection is Enabled but no allow rule covers your account. " +
-                    "You would be blocked from running programs after apply."));
+                    $"No allow rule covers your account, so all {CollectionNames.Plural(collection.Type)} would be blocked for you."));
             }
         }
 
         return findings;
     }
-}
 
-/// <summary>Flags paths a standard user can write to, which makes path rules easy to bypass (test C3).</summary>
-public static class PathRisk
-{
-    private static readonly string[] UserWritableTokens =
+    /// <summary>The checks that do not depend on who is signed in (E1 and E11).</summary>
+    public static IReadOnlyList<SafetyFinding> CheckWindowsAndStoreApps(PolicyDocument policy)
     {
-        "%USERPROFILE%",
-        "%TEMP%",
-        "%TMP%",
-        "%APPDATA%",
-        "%LOCALAPPDATA%",
-        @"%OSDRIVE%\Users",
-    };
+        var findings = new List<SafetyFinding>();
 
-    public static bool IsUserWritable(string path)
-    {
-        return UserWritableTokens.Any(t => path.Contains(t, StringComparison.OrdinalIgnoreCase));
+        foreach (var collection in policy.Collections.Where(c => c.IsEnforced))
+        {
+            var missing = DefaultRules.MissingFrom(collection.Type, collection).Where(d => d.Required);
+            findings.AddRange(missing.Select(d => new SafetyFinding(
+                collection.Type,
+                FindingSeverity.Block,
+                $"Missing default rule: {d.Name}. Without it, things Windows and your apps need could be blocked.")));
+        }
+
+        var exe = policy.FindCollection("Exe");
+        var appx = policy.FindCollection("Appx");
+        var storeAppsHaveAllowRule = appx?.Rules.Any(r => r.Action == Rule.Allow) ?? false;
+        if (exe is not null && exe.IsEnforced && exe.Rules.Any() && !storeAppsHaveAllowRule
+            && !findings.Any(f => f.CollectionType == "Appx"))
+        {
+            findings.Add(new SafetyFinding(
+                "Appx",
+                FindingSeverity.Block,
+                "Every Store app would be blocked, because program rules are enforced and there is no rule allowing Store apps."));
+        }
+
+        return findings;
     }
 }

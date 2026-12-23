@@ -16,6 +16,17 @@ public sealed class PolicyDocument
         _document = document;
     }
 
+    internal XElement Root => _document.Root!;
+
+    /// <summary>A policy with every collection present and no rules.</summary>
+    public static PolicyDocument CreateEmpty() => new(new XDocument(new XElement(
+        "AppLockerPolicy",
+        new XAttribute("Version", "1"),
+        RuleCollection.KnownTypes.Select(type => new XElement(
+            "RuleCollection",
+            new XAttribute("Type", type),
+            new XAttribute("EnforcementMode", RuleCollection.NotConfigured))))));
+
     public IEnumerable<RuleCollection> Collections =>
         _document.Root!.Elements("RuleCollection").Select(e => new RuleCollection(e));
 
@@ -24,7 +35,10 @@ public sealed class PolicyDocument
         XDocument document;
         try
         {
-            document = XDocument.Parse(xml, LoadOptions.None);
+            using var reader = XmlReader.Create(
+                new StringReader(xml),
+                new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            document = XDocument.Load(reader, LoadOptions.None);
         }
         catch (XmlException ex)
         {
@@ -54,13 +68,35 @@ public sealed class PolicyDocument
 
     public string ToXml()
     {
-        var settings = new XmlWriterSettings { Indent = true, Encoding = new System.Text.UTF8Encoding(false) };
-        using var stream = new StringWriter();
-        using (var writer = XmlWriter.Create(stream, settings))
+        using var stream = new MemoryStream();
+        Write(stream);
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    /// <summary>Writes to a temporary file first, so a failed save never damages an existing file.</summary>
+    public void Save(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var temporary = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            _document.Save(writer);
+            using (var stream = File.Create(temporary))
+            {
+                Write(stream);
+            }
+            File.Move(temporary, fullPath, overwrite: true);
         }
-        return stream.ToString();
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    private void Write(Stream stream)
+    {
+        var settings = new XmlWriterSettings { Indent = true, Encoding = new System.Text.UTF8Encoding(false) };
+        using var writer = XmlWriter.Create(stream, settings);
+        _document.Save(writer);
     }
 
     public RuleCollection? FindCollection(string type)

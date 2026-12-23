@@ -86,7 +86,7 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 |---|---|---|---|
 | C1 | MUST | Generate a publisher rule from the signed EXE. | Publisher name, product name, binary name, and version range match `Get-AppLockerFileInformation` for that file. |
 | C2 | MUST | Generate a file hash rule from the unsigned EXE. | SHA256 matches `Get-FileHash -Algorithm SHA256`. File name and size are recorded. |
-| C3 | MUST | Generate a path rule. Enter a path under a user-writable location such as `%USERPROFILE%\*` or `%TEMP%\*`. | Rule is created, but the app shows a clear risk warning and requires confirmation. |
+| C3 | MUST | Generate a path rule. Enter a path under a user-writable location, `%OSDRIVE%\Users\*`. Then enter `%USERPROFILE%\*` and `%TEMP%\*`, which AppLocker does not understand. | The first rule is created, but the app shows a clear risk warning and requires confirmation. The other two are refused, with the reason and a path AppLocker does understand. |
 | C4 | MUST | Generate rules from the signed MSI, signed DLL, and `.ps1`. | Each produces the rule type that AppLocker supports for that collection. Unsupported types are not offered. |
 | C5 | MUST | Generate a rule from a packaged MSIX app. | Installed packages are listed by display name. Rule is a publisher rule based on package identity. |
 | C6 | MUST | Offer a publisher rule for an unsigned file. | Publisher option is disabled, with a plain-language reason. |
@@ -115,8 +115,8 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 
 | ID | Pri | Test | Pass criterion |
 |---|---|---|---|
-| E1 | MUST | Apply a policy that is missing default allow rules for `%WINDIR%\*`, `%PROGRAMFILES%\*`, and `%PROGRAMFILES(X86)%\*` in an enabled collection. | Apply is blocked. The app names the missing rules and offers to add the defaults. |
-| E2 | MUST | Set a collection to Enabled when no allow rule covers the current user's identity. | Apply is blocked, or the user must type a confirmation phrase. |
+| E1 | MUST | Apply a policy that is missing default allow rules in an enforced collection. The defaults are: `%WINDIR%\*` and `%PROGRAMFILES%\*` for executables, scripts, and DLLs; all signed files and `%WINDIR%\Installer\*` for Windows Installer; all signed packages for packaged apps. A collection counts as enforced when it is Enabled, or when it is Not configured and contains rules. | Apply is blocked. The app names the missing rules and offers to add the defaults. |
+| E2 | MUST | Set a collection to Enabled, or leave a collection that contains rules as Not configured, when no allow rule covers the current user's identity. | Apply is blocked, or the user must type a confirmation phrase. |
 | E3 | MUST | Preview a change, then cancel. | Preview shows added, removed, and changed rules. After cancel, the hash of the effective policy is unchanged. |
 | E4 | MUST | Apply a change, then restore the backup. | Backup is saved with a timestamp before every apply. After restore, the effective policy matches the pre-apply policy under canonical XML comparison. |
 | E5 | MUST | Apply in Audit only first. Run a binary that the policy would block. | The binary runs. An audit event is written to the AppLocker operational log. Nothing is blocked. |
@@ -125,6 +125,7 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 | E8 | MUST | Attempt apply as a standard user. | Elevation is requested, or a clear message explains the requirement. No partial write occurs. |
 | E9 | MUST | Kill the app during an apply, using fault injection. | On next launch, the app detects the incomplete apply and offers to restore the backup. |
 | E10 | SHOULD | Review the in-app action log after a series of changes. | Each apply, restore, and failure is recorded with a timestamp. No file contents are logged. |
+| E11 | MUST | Apply a policy that enforces executable rules but has no allow rule for packaged apps. | Apply is blocked. The app explains that every Store app would be blocked, and offers to add the default packaged app rule. |
 
 ### F. Environment and persistence (G2)
 
@@ -166,7 +167,7 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 ## 4. Test harness (how these get run)
 
 - **Logic tests (B3, C9, G3, D5, D8, D9):** automated unit tests in the core library. They run on Linux if the stack is Avalonia, otherwise on Windows.
-- **AppLocker integration tests (B1, B2, C1, C2, E1 to E9):** a PowerShell Pester suite that calls the real AppLocker cmdlets on a Windows VM. It is run as administrator.
+- **AppLocker integration tests (B1, B2, C1, C2, E1 to E9, E11):** a PowerShell Pester suite that calls the real AppLocker cmdlets on a Windows VM. It is run as administrator.
 - **UI tests (D1 to D4, D6, D10):** scripted UI automation on the VM (FlaUI or equivalent, depending on the stack).
 - **Human tests (H1, H2, D11, D12, F4):** run by you or testers. I'll prepare the task scripts and the recording sheet.
 - **VM tests (E6, I1, I2):** run from clean snapshots. Each run starts by reverting to the snapshot.
@@ -179,7 +180,7 @@ Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.p
 |---|---|---|
 | G0 | A1, A2 | Nothing else starts until this passes. |
 | G1 | B3, B4, C9, G3 | |
-| G2 | B1, B2, C1, C2, C3, C4, C5, C6, C8, D1, D2, D3, D4, D6, D10, E1 to E9, F2, F3 | All E items are mandatory with no waiver. |
+| G2 | B1, B2, C1, C2, C3, C4, C5, C6, C8, D1, D2, D3, D4, D6, D10, E1 to E9, E11, F2, F3 | All E items are mandatory with no waiver. |
 | G3 | E6, I1 | Clean snapshot run, three times. |
 | G4 | H1 | |
 | G5 | I2, I4, I3 (once signed) | |

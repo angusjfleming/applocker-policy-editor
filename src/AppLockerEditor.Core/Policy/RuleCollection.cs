@@ -9,11 +9,14 @@ public sealed class RuleCollection
     public const string AuditOnly = "AuditOnly";
     public const string Enabled = "Enabled";
 
+    /// <summary>The five collections shown in the editor, in display order.</summary>
+    public static readonly IReadOnlyList<string> KnownTypes = new[] { "Exe", "Msi", "Script", "Appx", "Dll" };
+
     private static readonly HashSet<string> KnownRuleElements = new(StringComparer.Ordinal)
     {
-        "FilePublisherRule",
-        "FileHashRule",
-        "FilePathRule",
+        Rule.PublisherKind,
+        Rule.HashKind,
+        Rule.PathKind,
     };
 
     internal RuleCollection(XElement element)
@@ -25,11 +28,14 @@ public sealed class RuleCollection
 
     public string Type => (string?)Element.Attribute("Type") ?? string.Empty;
 
-    public string EnforcementMode
-    {
-        get => (string?)Element.Attribute("EnforcementMode") ?? NotConfigured;
-        set => Element.SetAttributeValue("EnforcementMode", value);
-    }
+    public string EnforcementMode => (string?)Element.Attribute("EnforcementMode") ?? NotConfigured;
+
+    /// <summary>
+    /// True if AppLocker will block files using this collection. Microsoft documents that a
+    /// collection left as "not configured" is still enforced when it contains rules.
+    /// </summary>
+    public bool IsEnforced =>
+        EnforcementMode != AuditOnly && (EnforcementMode == Enabled || Rules.Any());
 
     /// <summary>Rules the app understands. Unrecognised rule elements are left in the XML untouched.</summary>
     public IEnumerable<Rule> Rules =>
@@ -38,30 +44,4 @@ public sealed class RuleCollection
     /// <summary>Elements the app does not model. They are kept on save but not shown for editing.</summary>
     public IEnumerable<XElement> UnrecognisedElements =>
         Element.Elements().Where(e => !KnownRuleElements.Contains(e.Name.LocalName));
-
-    public Rule AddPathRule(string name, string path, string action, string userOrGroupSid)
-    {
-        var rule = new XElement(
-            "FilePathRule",
-            new XAttribute("Id", Guid.NewGuid().ToString()),
-            new XAttribute("Name", name),
-            new XAttribute("Description", string.Empty),
-            new XAttribute("UserOrGroupSid", userOrGroupSid),
-            new XAttribute("Action", action),
-            new XElement("Conditions", new XElement("FilePathCondition", new XAttribute("Path", path))),
-            new XElement("Exceptions"));
-
-        Element.Add(rule);
-        return new Rule(rule);
-    }
-
-    public void RemoveRule(Rule rule)
-    {
-        if (rule.Element.Parent != Element)
-        {
-            throw new ArgumentException("The rule does not belong to this collection.", nameof(rule));
-        }
-
-        rule.Element.Remove();
-    }
 }
