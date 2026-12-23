@@ -46,7 +46,7 @@ test('shows what the policy would do, and follows changes to it', async ({ page 
   await page.getByLabel('S-1-5-21-1-2-3-1002 is in S-1-5-21-1-2-3-1001').selectOption('Yes');
   await expect(row(page, 'REPORT.EXE')).toContainText('“Vendor X” allows it.');
 
-  await page.getByRole('button', { name: 'Show the rule for edit.exe' }).click();
+  await page.getByRole('button', { name: 'Show rule for edit.exe' }).click();
   const details = page.getByRole('region', { name: 'Rule details' });
   await details.getByLabel('Action').selectOption('Deny');
   await expect(row(page, 'edit.exe')).toContainText('Program Files folder” denies it.');

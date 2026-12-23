@@ -154,7 +154,7 @@ export function LogPage(props: LogPageProps) {
                       <button
                         type="button"
                         className="link"
-                        aria-label={`Show the rule for ${nameOf(app)}`}
+                        aria-label={`Show rule for ${nameOf(app)}`}
                         onClick={() => onSelect(app.type, rule)}
                       >
                         Show rule
