@@ -59,8 +59,8 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
           <p>
             Every rule needs its own ID.{' '}
             {idProblems.length === 1
-              ? `“${ruleName(idProblems[0]!)}” has an ID that is missing, invalid or used by another rule.`
-              : `${idProblems.length.toLocaleString('en-GB')} rules have IDs that are missing, invalid or used by another rule. The first is “${ruleName(idProblems[0]!)}”.`}{' '}
+              ? `${nameWithType(idProblems[0]!)} has an ID that is missing, invalid or used by another rule.`
+              : `${idProblems.length.toLocaleString('en-GB')} rules have IDs that are missing, invalid or used by another rule. The first is ${nameWithType(idProblems[0]!)}.`}{' '}
             A new ID doesn't change what a rule does.
           </p>
           <div className="review-fixes">
@@ -185,6 +185,11 @@ function RuleSummary({ rule }: { rule: Rule }) {
       {rule.action} for {accountName(rule.sid)}: {describeCondition(rule.condition)}
     </>
   );
+}
+
+/** Rules of different types can share a name. */
+function nameWithType(rule: Rule): string {
+  return `“${ruleName(rule)}” in ${typeTitle(rule.element.parentElement?.getAttribute('Type') ?? '')}`;
 }
 
 function summarise(changes: TypeChanges[]): string {

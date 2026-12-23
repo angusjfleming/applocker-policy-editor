@@ -104,7 +104,7 @@ test('rule IDs that Windows would reject stop the save, and can be replaced', as
   await open(page, SAMPLE.replace('922816cf-3a0f-4e0c-b8a9-0e5b0b1b8b11', id));
   await pressSave(page);
   await expect(review(page)).toContainText('Windows would reject it');
-  await expect(review(page)).toContainText('“Vendor X” has an ID');
+  await expect(review(page)).toContainText('“Vendor X” in Programs has an ID');
   await expect(review(page).getByRole('button', { name: 'Save policy' })).toHaveCount(0);
   await review(page).getByRole('button', { name: 'Give it a new ID' }).click();
   await expect(review(page)).toContainText('1 rule changed.');
