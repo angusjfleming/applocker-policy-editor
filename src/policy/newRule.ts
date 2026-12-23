@@ -33,25 +33,36 @@ export function availableScopes(details: PublisherDetails, isStoreApp: boolean):
   });
 }
 
-/** Matches a file by its publisher, going no narrower than the file's details allow. */
-export function publisherScope(details: PublisherDetails, isStoreApp: boolean, wanted: Scope): PublisherCondition {
-  const limit = SCOPES.indexOf(wanted);
-  const scope = availableScopes(details, isStoreApp).filter((s) => SCOPES.indexOf(s) <= limit).at(-1)!;
+/** False if the file lacks a detail that a publisher rule of this scope needs. */
+export function canUsePublisher(app: AppFile, scope: Scope): boolean {
+  return app.publisher !== null && availableScopes(app.publisher, app.type === 'Appx').includes(scope);
+}
+
+/**
+ * Matches a file by publisher if it has every detail the scope needs, or otherwise by its hash. It never
+ * widens the scope instead, because that could allow everything from the publisher without anyone choosing to.
+ * Null if AppLocker can't match the file at all.
+ */
+export function conditionFor(app: AppFile, matchBy: 'publisher' | 'hash', scope: Scope): Condition | null {
+  if (app.publisher && !app.hash) {
+    // A Store app's product is the package itself, so this still covers only the chosen app.
+    return publisherScope(app.publisher, canUsePublisher(app, scope) ? scope : 'product');
+  }
+  if (app.publisher && matchBy === 'publisher' && canUsePublisher(app, scope)) {
+    return publisherScope(app.publisher, scope);
+  }
+  return app.hash ? { kind: 'hash', hashes: [app.hash] } : null;
+}
+
+function publisherScope(details: PublisherDetails, scope: Scope): PublisherCondition {
   const includes = (part: Scope) => SCOPES.indexOf(scope) >= SCOPES.indexOf(part);
   return publisherCondition({
     publisher: details.publisher,
     product: (includes('product') && details.product) || '*',
+    // A Store app has no file name, and its product already names the package.
     binary: (includes('file') && details.binary) || '*',
     lowVersion: (includes('version') && details.version) || '*',
   });
-}
-
-/** Matches a file by publisher where possible, or otherwise by its hash. Null if AppLocker can't match it at all. */
-export function conditionFor(app: AppFile, matchBy: 'publisher' | 'hash', scope: Scope): Condition | null {
-  if (app.publisher && (matchBy === 'publisher' || !app.hash)) {
-    return publisherScope(app.publisher, app.type === 'Appx', scope);
-  }
-  return app.hash ? { kind: 'hash', hashes: [app.hash] } : null;
 }
 
 export function suggestName(condition: Condition): string {

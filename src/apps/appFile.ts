@@ -126,7 +126,8 @@ function describe(
   } else if (!matchesSignature) {
     noPublisherReason = 'This file was changed after it was signed, so Windows will not accept its signature.';
   }
-  const upper = (text: string | null) => (text ? upperCase(text) : null);
+  // A lone * would match everything, so a file that calls itself that can't use the detail.
+  const upper = (text: string | null) => (text && text.trim() !== '*' ? upperCase(text) : null);
   return {
     name: source.name,
     type,

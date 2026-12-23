@@ -22,5 +22,9 @@ export function isRiskyAllow(action: string, sid: string, path: string): boolean
 }
 
 export function riskyAllowMessage(path: string): string {
+  // A path to one file only lets through what takes that file's place.
+  if (!/[*?]/.test(path)) {
+    return `People can change or replace ${path}, so this rule would let them run something else in its place. A publisher or file hash rule is safer.`;
+  }
   return `People can save files in places covered by ${path}, so this rule would let them run anything they download or copy there. A publisher or file hash rule is safer.`;
 }
