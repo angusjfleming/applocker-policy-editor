@@ -60,7 +60,7 @@ describe('opening and saving', () => {
       throw new Error('The file was accepted.');
     };
     expect(message('<AppLockerPolicy Version="1">')).toContain('not valid XML');
-    expect(message('')).toContain('not valid XML');
+    expect(message('')).toContain('This file is empty');
     expect(message('<Something Version="1" />')).toContain('<Something>');
     expect(message('<AppLockerPolicy Version="9" />')).toContain('“9”');
     expect(message('<!DOCTYPE x [<!ENTITY a "b">]><AppLockerPolicy Version="1" />')).toContain('DOCTYPE');
@@ -271,6 +271,12 @@ describe('editing', () => {
     expect(new Set(ids).size).toBe(ids.length);
     ids.forEach((id) => expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
   });
+});
+
+it('says when a file is empty, as PowerShell leaves it after access is denied', () => {
+  for (const bytes of [[], [0xff, 0xfe], [0xef, 0xbb, 0xbf, 0x0d, 0x0a]]) {
+    expect(() => PolicyDocument.parse(decodePolicy(new Uint8Array(bytes)))).toThrow('This file is empty');
+  }
 });
 
 describe('a new policy', () => {

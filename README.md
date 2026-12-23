@@ -6,7 +6,7 @@ A website for viewing and editing Windows AppLocker policies without touching XM
 
 ## Using it
 
-1. In Windows, open PowerShell and run `Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"`.
+1. In Windows, open PowerShell as an administrator and run `Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"`.
 2. Open that file in the site, make your changes and save.
 3. Test the result on a PC or virtual machine you can afford to lock yourself out of, in Audit only mode first.
 

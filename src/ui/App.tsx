@@ -383,7 +383,7 @@ export function App() {
             </section>
             <section>
               <h2>Get this PC's policy as a file</h2>
-              <p>In Windows, open PowerShell and run:</p>
+              <p>Right-click PowerShell in the Start menu, choose Run as administrator, and run:</p>
               <code className="command">Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"</code>
             </section>
             <p className="quiet">Your files stay on this PC. This page doesn't send them anywhere.</p>

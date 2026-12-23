@@ -87,6 +87,12 @@ export class PolicyDocument {
   }
 
   static parse(xml: string): PolicyDocument {
+    // PowerShell leaves an empty file behind when it isn't allowed to read the policy.
+    if (xml.trim() === '') {
+      throw new PolicyFormatError(
+        'This file is empty. If it came from PowerShell, run PowerShell as an administrator and export the policy again.',
+      );
+    }
     if (/<!DOCTYPE/i.test(xml)) {
       throw new PolicyFormatError('This file contains a DOCTYPE section, which AppLocker policies never have.');
     }
