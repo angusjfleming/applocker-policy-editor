@@ -449,6 +449,10 @@ export function App() {
         </div>
       ) : (
         <main className="start">
+          <p className="preview">
+            <strong>This is a preview.</strong> Testing on a clean Windows virtual machine isn't finished. Try each
+            policy on a test PC, in Audit only, before you rely on it.
+          </p>
           <div className={isDragging ? 'drop-zone dragging' : 'drop-zone'}>
             <h1>Open an AppLocker policy</h1>
             <p>{isDragging ? 'Let go to open this file' : 'Drop a policy file here, or choose one.'}</p>

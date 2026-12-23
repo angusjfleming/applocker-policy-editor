@@ -33,6 +33,7 @@ async function saved(page: Page): Promise<string> {
 const details = (page: Page) => page.getByRole('region', { name: 'Rule details' });
 
 test('opens a policy, shows its rules and saves a copy', async ({ page }) => {
+  await expect(page.getByText('This is a preview.')).toBeVisible();
   await open(page, SAMPLE);
   await expect(page.getByRole('heading', { name: 'Programs' })).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(3);
