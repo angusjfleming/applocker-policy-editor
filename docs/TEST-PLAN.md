@@ -42,9 +42,9 @@ Testing happens in gates. Each gate must pass before the next one starts.
 | G0 Build | The site builds and opens | Linux CI |
 | G1 Logic | Policy parsing, XML round-trip, rule generation, validation | Linux CI |
 | G2 Screens | Every screen, in Edge, Chrome, and Firefox | Linux CI |
-| G3 End-to-end | The site's exported policies on real Windows, compared with the AppLocker cmdlets | Windows VM snapshot |
-| G4 Usability | Timed tasks with people who did not build the app | Windows VM or laptop |
-| G5 Release | Repeatability | Windows VM |
+| G3 End-to-end | The site's exported policies on real Windows, compared with the AppLocker cmdlets | Windows 11 PC |
+| G4 Usability | Timed tasks with people who did not build the app | Windows 11 PC |
+| G5 Release | Repeatability | Windows 11 PC |
 
 **Pass rule**
 
@@ -52,7 +52,13 @@ Testing happens in gates. Each gate must pass before the next one starts.
 - Every test marked **SHOULD** passes, or has a written waiver from you.
 - Every **Safety** test (group E) must pass with no waiver. An AppLocker mistake can stop a machine from booting or starting its apps, so these are the most important tests.
 
-**Reference VM** used for timing and resource targets: Windows 11 x64, 2 vCPU, 4 GB RAM, clean snapshot.
+**Test PC.** Tests on real Windows run on a Windows 11 Pro PC. A virtual machine isn't needed, because AppLocker behaves the same on both. To make up for not having a snapshot:
+
+- Each run starts with no AppLocker rules: all five rule types empty and Not configured.
+- The policy to go back to is saved first, and putting it back is scheduled before a policy is applied, so that a lockout undoes itself.
+- Each run ends by checking that all five rule types are empty and Not configured again, and that any test account has been removed.
+
+**Reference PC** used for timing and resource targets: the test PC. Record its processor and memory with each timing.
 
 ---
 
@@ -73,16 +79,16 @@ Testing happens in gates. Each gate must pass before the next one starts.
 | B4 | MUST | Import a malformed file, a wrong root element, and an unknown schema version, one at a time. | Each gets a specific error message. The existing policy is unchanged. No partial load. |
 | B5 | SHOULD | Import a file containing elements the app does not understand. | Unknown elements are preserved on export, or a warning lists them. They are never silently dropped. |
 | B6 | SHOULD | Import an empty policy (no rule collections). | Loads without error. Export produces a valid empty policy. |
-| B7 | SHOULD | Import a 5,000-rule policy. | Completes within 10 seconds on the reference VM. UI stays responsive during the load. |
+| B7 | SHOULD | Import a 5,000-rule policy. | Completes within 10 seconds on the reference PC. UI stays responsive during the load. |
 
-### C. Rule generation from artifacts (G1 with fixtures, G2 on VM)
+### C. Rule generation from artifacts (G1 with fixtures, G3 on Windows)
 
 Fixtures to create: a signed EXE, an unsigned EXE, a signed MSI, an unsigned `.ps1`, a signed DLL, a packaged MSIX app, a file with no version resource, a file with a Unicode name, and two files with the same name from different publishers.
 
 | ID | Pri | Test | Pass criterion |
 |---|---|---|---|
-| C1 | MUST | Generate a publisher rule from the signed EXE. | Publisher name, product name, binary name, and version range match `Get-AppLockerFileInformation` for that file on the VM. The app says that it has not checked whether Windows trusts the signature. |
-| C2 | MUST | Generate a file hash rule from the unsigned EXE. | The hash matches `Get-AppLockerFileInformation` for that file on the VM. AppLocker uses an Authenticode hash, which differs from `Get-FileHash` for programs. File name and size are recorded. |
+| C1 | MUST | Generate a publisher rule from the signed EXE. | Publisher name, product name, binary name, and version range match `Get-AppLockerFileInformation` for that file on the test PC. The app says that it has not checked whether Windows trusts the signature. |
+| C2 | MUST | Generate a file hash rule from the unsigned EXE. | The hash matches `Get-AppLockerFileInformation` for that file on the test PC. AppLocker uses an Authenticode hash, which differs from `Get-FileHash` for programs. File name and size are recorded. |
 | C3 | MUST | Generate a path rule. Enter a path under a user-writable location, `%OSDRIVE%\Users\*`. Then enter `%USERPROFILE%\*` and `%TEMP%\*`, which AppLocker does not understand. | The first rule is created, but the app shows a clear risk warning and requires confirmation. The other two are refused, with the reason and a path AppLocker does understand. |
 | C4 | MUST | Generate rules from the signed MSI, signed DLL, and `.ps1`. | Each produces the rule type that AppLocker supports for that collection. Unsupported types are not offered. |
 | C5 | MUST | Generate a rule from a dropped MSIX or Appx package, and from pasted output of the PowerShell command the app supplies. | Rule is a publisher rule based on package identity, and matches `Get-AppLockerFileInformation`. |
@@ -116,8 +122,8 @@ In the web version, "apply" means saving the policy from the Review changes scre
 |---|---|---|---|
 | E1 | MUST | Apply a policy that is missing default allow rules in an enforced collection. The defaults are: `%WINDIR%\*` and `%PROGRAMFILES%\*` for executables, scripts, and DLLs; all signed files and `%WINDIR%\Installer\*` for Windows Installer; all signed packages for packaged apps. A collection counts as enforced when it is Enabled, or when it is Not configured and contains rules. | Apply is blocked. The app names the missing rules and offers to add the defaults. |
 | E3 | MUST | Preview a change, then cancel. | Preview shows added, removed, and changed rules. After cancel, the hash of the effective policy is unchanged. |
-| E5 | MUST | On the VM, import a policy exported by the site in Audit only. Run a binary that the policy would block. | The binary runs. An audit event is written to the AppLocker operational log. Nothing is blocked. |
-| E6 | MUST | On the VM, import a policy exported by the site in Enabled. Run a signed, allowed EXE, an unsigned EXE from Downloads, `cmd.exe`, `explorer.exe`, and `svchost.exe`. | Allowed EXE runs. Unsigned EXE is blocked and a block event is logged. Windows components still run. |
+| E5 | MUST | On the test PC, import a policy exported by the site in Audit only. Run a binary that the policy would block. | The binary runs. An audit event is written to the AppLocker operational log. Nothing is blocked. |
+| E6 | MUST | On the test PC, import the site's default policy with programs set to Enabled. As a standard user, run a signed, allowed EXE, an unsigned EXE from Downloads, `cmd.exe`, `explorer.exe`, and `svchost.exe`. | Allowed EXE runs. Unsigned EXE is blocked and a block event is logged. Windows components still run. |
 | E11 | MUST | Apply a policy that enforces executable rules but has no allow rule for packaged apps. | Apply is blocked. The app explains that every Store app would be blocked, and offers to add the default packaged app rule. |
 
 ### F. Environment and persistence (G2)
@@ -132,7 +138,7 @@ In the web version, "apply" means saving the policy from the Review changes scre
 
 | ID | Pri | Test | Pass criterion |
 |---|---|---|---|
-| G1 | SHOULD | Open the site to a usable screen on the reference VM. | Within 3 seconds. |
+| G1 | SHOULD | Open the site to a usable screen on the reference PC. | Within 3 seconds. |
 | G2 | SHOULD | Memory use with a 5,000-rule policy loaded. | Under 300 MB for the browser tab. |
 | G3 | MUST | Feed 1,000 randomized file names and paths (including Unicode, very long, and invalid characters) to the rule generator. | No crash. Every failure produces a readable message. |
 | G4 | SHOULD | Run a scripted 2-hour session of edits and saves. | No crash. Memory growth under 50 MB over the session. |
@@ -145,21 +151,21 @@ In the web version, "apply" means saving the policy from the Review changes scre
 | H2 | SHOULD | Five testers build a given policy: allow a named vendor's signed apps, deny unsigned files in Downloads, and set the Script collection to Audit only. | At least 4 of 5 complete it. System Usability Scale score of 70 or higher. |
 | H3 | SHOULD | Trigger each error message in the app. | Each message says what happened and what to do next, in plain language. |
 
-### I. Virtual machine verification and release readiness (G3/G5)
+### I. Repeatability on real Windows (G3/G5)
 
 | ID | Pri | Test | Pass criterion |
 |---|---|---|---|
-| I1 | MUST | Run the full scenario in E6 from a clean Windows 11 snapshot, three times, reverting the snapshot between runs. | Same result all three times. |
+| I1 | MUST | Run the full scenario in E6 three times, going back to no AppLocker rules between runs. | Same result all three times. |
 
 ### J. Checking a policy against an event log (G1 to G3)
 
 | ID | Pri | Test | Pass criterion |
 |---|---|---|---|
-| J1 | MUST | On the VM, check a log against a policy, then run `Test-AppLockerPolicy` for the same files and user. | Every "allowed" and "blocked" answer matches. |
-| J2 | MUST | On the VM, check a log against the same policy that was active when it was recorded. | Every "allowed" and "blocked" answer matches what Windows recorded. |
+| J1 | MUST | On the test PC, check a log against a policy, then run `Test-AppLockerPolicy` for the same files and user. | Every "allowed" and "blocked" answer matches. |
+| J2 | MUST | On the test PC, check a log against the same policy that was active when it was recorded. | Every "allowed" and "blocked" answer matches what Windows recorded. |
 | J3 | MUST | Check events that depend on an unknown group or a missing hash. | Each says "can't tell" and gives the reason. None says "allowed". |
 | J4 | MUST | Open a damaged file, an unrelated log, and an empty log. | Each gets a specific message. The open policy is unchanged. |
-| J5 | SHOULD | Check a log of 10,000 events. | Completes within 10 seconds on the reference VM. The page stays responsive. |
+| J5 | SHOULD | Check a log of 10,000 events. | Completes within 10 seconds on the reference PC. The page stays responsive. |
 | J6 | MUST | Record network traffic during a check. | Nothing is sent. |
 
 ---
@@ -168,7 +174,7 @@ In the web version, "apply" means saving the policy from the Review changes scre
 
 - **Logic tests:** `npm test`. B3 to B6, C3, D2 to D9, E1, E11, J3, J4.
 - **Browser tests:** `npm run test:browser`, in Edge, Chrome, and Firefox on every pull request. B4, B7, C3, D2, D4, D7 to D12, E1, E11, F1, F5, J4 to J6.
-- **Windows VM tests:** C1, C2, C5, E5, E6, I1, J1, J2. Each run starts from a clean snapshot. The policy is exported from the site and imported by hand.
+- **Windows tests:** C1, C2, C5, E5, E6, I1, J1, J2, on the test PC, starting and ending as section 2 describes. The policy is exported from the site and imported by hand.
 - **Human tests:** A6, H1, H2, F4, and a visual check of D11 and D12.
 
 Tests for screens that do not exist yet are written with the screen.
@@ -182,7 +188,7 @@ Tests for screens that do not exist yet are written with the screen.
 | G0 | A6 | |
 | G1 | B3, B4, C9, G3, J3 | |
 | G2 | B2, C3, C4, C6, C8, D1, D2, D3, D4, D6, D10, E1, E3, E11, F5, J4, J6 | All E items are mandatory with no waiver. |
-| G3 | C1, C2, C5, E5, E6, I1, J1, J2 | Clean snapshot run. I1 is three times. |
+| G3 | C1, C2, C5, E5, E6, I1, J1, J2 | On the test PC. I1 is three times. |
 | G4 | H1 | |
 
 ---
