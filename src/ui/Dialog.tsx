@@ -8,11 +8,13 @@ interface DialogProps {
   wide?: boolean;
   children: ReactNode;
   onConfirm?: () => void;
+  /** Adds a Back button, for dialogs with several steps. */
+  onBack?: () => void;
   onCancel: () => void;
 }
 
 /** A modal dialog. The browser keeps the keyboard inside it and closes it on Escape. */
-export function Dialog({ title, confirmText, danger, wide, children, onConfirm, onCancel }: DialogProps) {
+export function Dialog({ title, confirmText, danger, wide, children, onConfirm, onBack, onCancel }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -55,6 +57,11 @@ export function Dialog({ title, confirmText, danger, wide, children, onConfirm, 
           {confirmText && (
             <button type="submit" className={danger ? 'danger' : 'primary'}>
               {confirmText}
+            </button>
+          )}
+          {onBack && (
+            <button type="button" onClick={onBack}>
+              Back
             </button>
           )}
           <button ref={cancelRef} type="button" onClick={onCancel}>

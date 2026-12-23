@@ -15,12 +15,14 @@
     "build:single-file": "vite build --mode single-file"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.1",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -30,6 +32,7 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "xmllint-wasm": "^5.3.0"
   }
 }

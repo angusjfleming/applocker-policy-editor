@@ -15,10 +15,11 @@ interface TypePageProps {
   risks: LockoutRisk[];
   selected: Rule | null;
   onSelect: (rule: Rule) => void;
+  onAdd: () => void;
 }
 
 /** The rules of one type, with its mode and anything that needs attention. */
-export function TypePage({ type, editor, risks, selected, onSelect }: TypePageProps) {
+export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: TypePageProps) {
   const collection = editor.policy.findCollection(type);
   const mode = collection?.mode ?? 'NotConfigured';
   const version = editor.version;
@@ -100,7 +101,7 @@ export function TypePage({ type, editor, risks, selected, onSelect }: TypePagePr
         </p>
       )}
 
-      <RuleList rules={rules} selected={selected} onSelect={onSelect} />
+      <RuleList rules={rules} selected={selected} onSelect={onSelect} onAdd={onAdd} />
       </div>
     </>
   );

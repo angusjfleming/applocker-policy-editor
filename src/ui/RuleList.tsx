@@ -1,4 +1,4 @@
-import { Ban, Check } from 'lucide-react';
+import { Ban, Check, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { accountName } from '../policy/accounts';
 import { filterRules } from '../policy/filter';
@@ -10,6 +10,7 @@ interface RuleListProps {
   rules: Rule[];
   selected: Rule | null;
   onSelect: (rule: Rule) => void;
+  onAdd: () => void;
 }
 
 /** Drawing thousands of rows on every change would make editing slow. */
@@ -21,7 +22,7 @@ const FILTERS: { label: string; action: Action | null }[] = [
   { label: 'Deny', action: 'Deny' },
 ];
 
-export function RuleList({ rules, selected, onSelect }: RuleListProps) {
+export function RuleList({ rules, selected, onSelect, onAdd }: RuleListProps) {
   const [search, setSearch] = useState('');
   const [action, setAction] = useState<Action | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -57,6 +58,10 @@ export function RuleList({ rules, selected, onSelect }: RuleListProps) {
             </button>
           ))}
         </div>
+        <button type="button" className="primary" onClick={onAdd}>
+          <Plus size={16} aria-hidden />
+          Add rule
+        </button>
       </div>
       <p className="quiet count" role="status">
         {matches.length === rules.length

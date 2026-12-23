@@ -2,12 +2,14 @@ import { FilePlus2, FolderOpen, ListChecks, Redo2, Save, SaveAll, Terminal, Undo
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { PolicyEditor } from '../policy/editor';
+import { droppedFiles } from '../apps/collect';
 import { EventLogError } from '../policy/events';
 import { modeName, ruleName, typeTitle } from '../policy/names';
 import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
 import type { Memberships } from '../policy/replay';
 import { findLockoutRisks } from '../policy/review';
+import { AddRuleWizard } from './AddRuleWizard';
 import { CommandsDialog } from './CommandsDialog';
 import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
@@ -38,6 +40,8 @@ export function App() {
   const [selected, setSelected] = useState<Rule | null>(null);
   const [message, setMessage] = useState<{ text: string; isProblem: boolean } | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
+  /** The files the Add rule wizard starts with, or null while it is closed. */
+  const [wizardFiles, setWizardFiles] = useState<File[] | null>(null);
   const [isDragging, setDragging] = useState(false);
   const [isShowingCommands, setShowingCommands] = useState(false);
   const [log, setLog] = useState<OpenedLog | null>(null);
@@ -236,7 +240,13 @@ export function App() {
         event.preventDefault();
         setDragging(false);
         const dropped = event.dataTransfer.files[0];
-        if (dropped) void openDropped(dropped);
+        if (!dropped) return;
+        // With a policy open, anything that isn't another policy is something to make a rule for.
+        if (editor && !/\.xml$/i.test(dropped.name)) {
+          void droppedFiles(event.dataTransfer).then(setWizardFiles);
+        } else {
+          void openDropped(dropped);
+        }
       }}
     >
       <header>
@@ -405,6 +415,7 @@ export function App() {
                 risks={risks.filter((risk) => risk.type === type)}
                 selected={current}
                 onSelect={setSelected}
+                onAdd={() => setWizardFiles([])}
               />
             </main>
           )}
@@ -452,6 +463,29 @@ export function App() {
             <p className="quiet">Your files stay on this PC. This page doesn't send them anywhere.</p>
           </div>
         </main>
+      )}
+
+      {editor && wizardFiles && (
+        <AddRuleWizard
+          editor={editor}
+          type={type}
+          startWith={wizardFiles}
+          confirm={confirm}
+          onCancel={() => setWizardFiles(null)}
+          onAdded={(rules, nowAudited) => {
+            const [first] = rules;
+            const audited = nowAudited.map(typeTitle).join(' and ');
+            setWizardFiles(null);
+            setType(first?.element.parentElement?.getAttribute('Type') ?? type);
+            setSelected(rules.length === 1 ? first! : null);
+            setMessage({
+              text:
+                (rules.length === 1 ? `Added “${ruleName(first!)}”.` : `Added ${rules.length} rules.`) +
+                (audited && ` ${audited} ${nowAudited.length === 1 ? 'is' : 'are'} now in Audit only.`),
+              isProblem: false,
+            });
+          }}
+        />
       )}
 
       {isShowingCommands && <CommandsDialog onClose={() => setShowingCommands(false)} />}
