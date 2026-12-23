@@ -4,6 +4,8 @@ import type { PolicyEditor } from '../policy/editor';
 import { explainMode, modeName, typeTitle } from '../policy/names';
 import type { Mode, Rule } from '../policy/policy';
 import { findRuleNotes, type LockoutRisk } from '../policy/review';
+import { ENLARGE_LOG_COMMAND } from './commands';
+import { CopyCommand } from './CopyCommand';
 import { effectOf, TypeIcon } from './icons';
 import { RuleList } from './RuleList';
 
@@ -74,6 +76,22 @@ export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: Typ
             </button>
           )}
         </div>
+      )}
+
+      {type === 'Dll' && effectOf(collection) !== 'off' && (
+        <details className="panel notes">
+          <summary>DLL events can push program events out of the event log</summary>
+          <p>
+            Programs and DLLs share one log. Programs load many DLLs, so a full log can lose its program events within
+            seconds, and checking it would miss them.
+          </p>
+          <CopyCommand title="Make the log bigger" text={ENLARGE_LOG_COMMAND}>
+            <p>
+              Before you use this policy, make the log bigger on each PC. This raises its limit to 100 MB. Run it in
+              PowerShell as an administrator.
+            </p>
+          </CopyCommand>
+        </details>
       )}
 
       {notes.length > 0 && (
