@@ -55,6 +55,30 @@ export function findLockoutRisks(policy: PolicyDocument): LockoutRisk[] {
   return risks;
 }
 
+const VALID_ID = /^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i;
+
+/**
+ * Finds rules whose ID is missing, malformed or already used by an earlier rule. AppLocker's schema
+ * wants a different GUID for every rule in the policy, and Windows rejects the whole policy otherwise.
+ */
+export function findIdProblems(policy: PolicyDocument): Rule[] {
+  const rules = policy.collections.flatMap((collection) => collection.rules);
+  const editable = new Set(rules.map((rule) => rule.element));
+  // Items the app doesn't understand can't be changed, so they keep any ID they share with a rule.
+  const used = new Set(
+    policy.collections
+      .flatMap((collection) => Array.from(collection.element.children))
+      .filter((element) => !editable.has(element))
+      .map((element) => element.getAttribute('Id')?.toLowerCase()),
+  );
+  return rules.filter((rule) => {
+    const id = rule.id.toLowerCase();
+    const isWrong = !VALID_ID.test(id) || used.has(id);
+    used.add(id);
+    return isWrong;
+  });
+}
+
 /** Finds duplicate and conflicting rules within one rule type (tests D7 and D8). */
 export function findRuleNotes(rules: Rule[]): RuleNote[] {
   return [...findDuplicates(rules), ...findConflicts(rules)].slice(0, MAXIMUM_NOTES);

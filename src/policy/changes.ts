@@ -79,7 +79,22 @@ function compareRules(before: Rule[], after: Rule[]): Pick<TypeChanges, 'added' 
       changed.push({ before: original, after: rule, fields: compareFields(original, rule) });
     }
   }
-  return { added, removed: [...removed], changed };
+
+  // A rule that was only given a new ID is still the same rule.
+  const removedByContent = new Map([...removed].map((rule) => [contentKey(rule), rule]));
+  const reallyAdded = added.filter((rule) => {
+    const original = removedByContent.get(contentKey(rule));
+    if (!original || !removed.delete(original)) return true;
+    changed.push({ before: original, after: rule, fields: compareFields(original, rule) });
+    return false;
+  });
+  return { added: reallyAdded, removed: [...removed], changed };
+}
+
+function contentKey(rule: Rule): string {
+  const copy = rule.element.cloneNode(true) as Element;
+  copy.removeAttribute('Id');
+  return copy.outerHTML;
 }
 
 function compareFields(before: Rule, after: Rule): FieldChange[] {
@@ -109,6 +124,7 @@ function describeFields(rule: Rule): Map<string, string> {
     ['Applies to', accountName(rule.sid)],
     ...conditionFields(rule.condition),
     ['Description', rule.description || 'None'],
+    ['Rule ID', rule.id || 'None'],
   ]);
 }
 
