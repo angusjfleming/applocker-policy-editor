@@ -1,0 +1,226 @@
+import { type Condition, children, conditionKey, createElement, readCondition, writeCondition } from './conditions';
+import { createDefaultRule, missingDefaults } from './defaults';
+import { ruleName, typeTitle } from './names';
+import { type Action, createCollection, type Mode, type PolicyDocument, type Rule, ruleFor } from './policy';
+
+/** Changes to make to a rule. Anything left out stays as it is. */
+export interface RuleChange {
+  name?: string;
+  description?: string;
+  action?: Action;
+  sid?: string;
+  /** Must be the same kind of condition the rule already uses. */
+  condition?: Condition;
+  addException?: Condition;
+  removeException?: Condition;
+}
+
+interface Step {
+  apply(): void;
+  reverse(): void;
+}
+
+interface Edit {
+  description: string;
+  steps: Step[];
+}
+
+/**
+ * Makes changes to a policy and keeps the undo history. Each change swaps whole XML nodes, so
+ * undo puts back the exact original nodes, including anything the app does not understand.
+ */
+export class PolicyEditor {
+  private readonly undoStack: Edit[] = [];
+  private redoStack: Edit[] = [];
+  private savedAt: Edit | undefined;
+  private readonly listeners = new Set<() => void>();
+
+  /** Goes up on every change, so the screen knows when to redraw. */
+  version = 0;
+
+  constructor(readonly policy: PolicyDocument) {}
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getVersion = (): number => this.version;
+
+  get undoDescription(): string | null {
+    return this.undoStack.at(-1)?.description ?? null;
+  }
+
+  get redoDescription(): string | null {
+    return this.redoStack.at(-1)?.description ?? null;
+  }
+
+  get hasUnsavedChanges(): boolean {
+    return this.undoStack.at(-1) !== this.savedAt;
+  }
+
+  markSaved(): void {
+    this.savedAt = this.undoStack.at(-1);
+    this.notify();
+  }
+
+  setMode(type: string, mode: Mode): void {
+    const collection = this.policy.findCollection(type);
+    if ((collection?.mode ?? 'NotConfigured') === mode) {
+      return;
+    }
+
+    const description = `Change ${typeTitle(type)} to a different mode`;
+    if (collection) {
+      this.perform({ description, steps: [setAttribute(collection.element, 'EnforcementMode', mode)] });
+    } else {
+      const element = createCollection(this.policy.document, type, mode);
+      this.perform({ description, steps: [insert(this.policy.root, null, element)] });
+    }
+  }
+
+  /** Returns the updated rule, or the same rule if nothing changed. */
+  updateRule(rule: Rule, change: RuleChange): Rule {
+    const updated = rule.element.cloneNode(true) as Element;
+    applyChange(updated, change);
+    if (updated.isEqualNode(rule.element)) {
+      return rule;
+    }
+
+    this.perform({
+      description: `Edit “${ruleName(rule)}”`,
+      steps: [
+        {
+          apply: () => rule.element.replaceWith(updated),
+          reverse: () => updated.replaceWith(rule.element),
+        },
+      ],
+    });
+    return ruleFor(updated);
+  }
+
+  deleteRule(rule: Rule): void {
+    const { element } = rule;
+    const parent = element.parentElement;
+    if (!parent) {
+      throw new Error('The rule is not in this policy.');
+    }
+    const restore = insert(parent, element.nextSibling, element);
+    this.perform({
+      description: `Delete “${ruleName(rule)}”`,
+      steps: [{ apply: restore.reverse, reverse: restore.apply }],
+    });
+  }
+
+  /** Adds whichever default rules are missing, as one undoable change. */
+  addMissingDefaults(type: string): void {
+    const collection = this.policy.findCollection(type);
+    const rules = missingDefaults(type, collection).map((rule) => createDefaultRule(this.policy.document, rule));
+    if (rules.length === 0) {
+      return;
+    }
+
+    const element = collection?.element ?? createCollection(this.policy.document, type, 'NotConfigured');
+    this.perform({
+      description: `Add default rules to ${typeTitle(type)}`,
+      steps: [
+        ...(collection ? [] : [insert(this.policy.root, null, element)]),
+        ...rules.map((rule) => insert(element, null, rule)),
+      ],
+    });
+  }
+
+  undo(): void {
+    const edit = this.undoStack.pop();
+    if (edit) {
+      edit.steps.toReversed().forEach((step) => step.reverse());
+      this.redoStack.push(edit);
+      this.notify();
+    }
+  }
+
+  redo(): void {
+    const edit = this.redoStack.pop();
+    if (edit) {
+      edit.steps.forEach((step) => step.apply());
+      this.undoStack.push(edit);
+      this.notify();
+    }
+  }
+
+  private perform(edit: Edit): void {
+    edit.steps.forEach((step) => step.apply());
+    this.undoStack.push(edit);
+    this.redoStack = [];
+    this.notify();
+  }
+
+  private notify(): void {
+    this.version++;
+    this.listeners.forEach((listener) => listener());
+  }
+}
+
+// History is replayed strictly in order, so `before` is always back in place when a step needs it.
+function insert(parent: Element, before: Node | null, node: Element): Step {
+  return {
+    apply: () => void parent.insertBefore(node, before),
+    reverse: () => node.remove(),
+  };
+}
+
+function setAttribute(element: Element, name: string, value: string): Step {
+  const previous = element.getAttribute(name);
+  return {
+    apply: () => element.setAttribute(name, value),
+    reverse: () => (previous === null ? element.removeAttribute(name) : element.setAttribute(name, previous)),
+  };
+}
+
+function applyChange(rule: Element, change: RuleChange): void {
+  const attributes = {
+    Name: change.name,
+    Description: change.description,
+    UserOrGroupSid: change.sid,
+    Action: change.action,
+  };
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value !== undefined) {
+      rule.setAttribute(name, value);
+    }
+  }
+
+  if (change.condition) {
+    const updated = writeCondition(rule.ownerDocument, change.condition);
+    const current = children(rule, 'Conditions').flatMap((c) => children(c, updated.localName))[0];
+    if (!current) {
+      throw new Error("A rule's condition can only be changed to the same kind.");
+    }
+    if (conditionKey(readCondition(current)!) !== conditionKey(change.condition)) {
+      current.replaceWith(updated);
+    }
+  }
+
+  if (change.addException) {
+    if (rule.localName === 'FileHashRule') {
+      throw new Error('AppLocker does not allow exceptions on file hash rules.');
+    }
+    let exceptions = children(rule, 'Exceptions')[0];
+    if (!exceptions) {
+      exceptions = createElement(rule.ownerDocument, 'Exceptions', {});
+      rule.append(exceptions);
+    }
+    exceptions.append(writeCondition(rule.ownerDocument, change.addException));
+  }
+
+  if (change.removeException) {
+    const key = conditionKey(change.removeException);
+    children(rule, 'Exceptions')
+      .flatMap((e) => Array.from(e.children))
+      .find((e) => {
+        const condition = readCondition(e);
+        return condition !== null && conditionKey(condition) === key;
+      })
+      ?.remove();
+  }
+}

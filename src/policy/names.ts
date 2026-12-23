@@ -1,0 +1,80 @@
+import type { Condition, PublisherCondition } from './conditions';
+import type { Rule } from './policy';
+
+const TYPE_NAMES: Record<string, { title: string; plural: string }> = {
+  Exe: { title: 'Programs', plural: 'programs' },
+  Msi: { title: 'Installers', plural: 'installers' },
+  Script: { title: 'Scripts', plural: 'scripts' },
+  Appx: { title: 'Store apps', plural: 'Store apps' },
+  Dll: { title: 'DLLs (advanced)', plural: 'DLLs' },
+};
+
+export function typeTitle(type: string): string {
+  return TYPE_NAMES[type]?.title ?? type;
+}
+
+export function typePlural(type: string): string {
+  return TYPE_NAMES[type]?.plural ?? `${type} files`;
+}
+
+export function modeName(mode: string): string {
+  switch (mode) {
+    case 'Enabled':
+      return 'Enabled';
+    case 'AuditOnly':
+      return 'Audit only';
+    case 'NotConfigured':
+      return 'Not configured';
+    default:
+      return mode;
+  }
+}
+
+export function ruleName(rule: Rule): string {
+  return rule.name.trim() || '(No name)';
+}
+
+export function kindName(rule: Rule): string {
+  switch (rule.condition?.kind) {
+    case 'path':
+      return 'Path';
+    case 'publisher':
+      return 'Publisher';
+    case 'hash':
+      return 'File hash';
+    default:
+      return 'Unknown';
+  }
+}
+
+export function describeCondition(condition: Condition | null): string {
+  switch (condition?.kind) {
+    case 'path':
+      return condition.path === '*' || condition.path === '*.*' ? 'Any location' : condition.path;
+    case 'publisher':
+      return describePublisher(condition);
+    case 'hash':
+      return condition.hashes.length === 1 ? condition.hashes[0]!.fileName : `${condition.hashes.length} files`;
+    default:
+      return "Something this app doesn't recognise";
+  }
+}
+
+function describePublisher(p: PublisherCondition): string {
+  const parts = [p.publisher === '*' ? 'Any signed publisher' : organisationName(p.publisher)];
+  if (p.product !== '*') parts.push(p.product);
+  if (p.binary !== '*') parts.push(p.binary);
+  if (p.lowVersion !== '*' || p.highVersion !== '*') {
+    if (p.lowVersion === '*') parts.push(`up to version ${p.highVersion}`);
+    else if (p.highVersion === '*') parts.push(`version ${p.lowVersion} or later`);
+    else if (p.lowVersion === p.highVersion) parts.push(`version ${p.lowVersion} only`);
+    else parts.push(`versions ${p.lowVersion} to ${p.highVersion}`);
+  }
+  return parts.join(', ');
+}
+
+/** "O=VENDOR X LTD, L=LONDON, C=GB" becomes "VENDOR X LTD". */
+function organisationName(publisher: string): string {
+  const match = /(?:^|,)\s*O=(?:"([^"]+)"|([^,]+))/i.exec(publisher);
+  return (match?.[1] ?? match?.[2] ?? publisher).trim();
+}

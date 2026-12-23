@@ -1,0 +1,346 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { PolicyEditor } from '../policy/editor';
+import { modeName, ruleName, typeTitle } from '../policy/names';
+import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
+import { findLockoutRisks } from '../policy/review';
+import { Dialog } from './Dialog';
+import { type OpenedPolicy, pickPolicy, readPolicy, savePolicy } from './policyFiles';
+import { type Confirm, RuleDetails } from './RuleDetails';
+import { type Theme, useTheme } from './theme';
+import { TypePage } from './TypePage';
+
+interface OpenFile {
+  editor: PolicyEditor;
+  name: string;
+  handle: OpenedPolicy['handle'];
+}
+
+type Question = Parameters<Confirm>[0] & { answer: (agreed: boolean) => void };
+
+const NO_FILE = { subscribe: () => () => {}, getVersion: () => 0 };
+
+export function App() {
+  const [file, setFile] = useState<OpenFile | null>(null);
+  const [type, setType] = useState<string>('Exe');
+  const [selected, setSelected] = useState<Rule | null>(null);
+  const [message, setMessage] = useState<{ text: string; isProblem: boolean } | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const isAsking = useRef(false);
+  const [theme, setTheme] = useTheme();
+
+  const editor = file?.editor ?? null;
+  const version = useSyncExternalStore((editor ?? NO_FILE).subscribe, (editor ?? NO_FILE).getVersion);
+  const unsaved = editor?.hasUnsavedChanges ?? false;
+
+  const confirm = useCallback<Confirm>((details) => {
+    isAsking.current = true;
+    return new Promise((resolve) => {
+      setQuestion({
+        ...details,
+        answer: (agreed) => {
+          isAsking.current = false;
+          setQuestion(null);
+          resolve(agreed);
+        },
+      });
+    });
+  }, []);
+
+  /** Runs file work, showing any failure in plain words. The open policy is never touched on failure. */
+  const attempt = useCallback(async (failure: string, work: () => Promise<void>) => {
+    try {
+      setMessage(null);
+      await work();
+    } catch (error) {
+      const reason =
+        error instanceof PolicyFormatError
+          ? error.message
+          : 'The browser could not use the file. It may be in use, moved or read-only. Check it and try again.';
+      setMessage({ text: `${failure} ${reason}`, isProblem: true });
+    }
+  }, []);
+
+  const show = useCallback((opened: OpenedPolicy) => {
+    setFile({ editor: new PolicyEditor(opened.policy), name: opened.name, handle: opened.handle });
+    setSelected(null);
+    const first = opened.policy.collections.find((c) => c.rules.length > 0);
+    setType(first?.type ?? 'Exe');
+  }, []);
+
+  const mayDiscard = useCallback(
+    async () =>
+      !unsaved ||
+      (await confirm({
+        title: 'Discard unsaved changes?',
+        message: `Your changes to ${file?.name} haven't been saved.`,
+        confirmText: 'Discard changes',
+        danger: true,
+      })),
+    [unsaved, confirm, file?.name],
+  );
+
+  const open = useCallback(
+    () =>
+      attempt("That file couldn't be opened.", async () => {
+        if (await mayDiscard()) {
+          const opened = await pickPolicy();
+          if (opened) show(opened);
+        }
+      }),
+    [attempt, mayDiscard, show],
+  );
+
+  const openDropped = useCallback(
+    (dropped: File) =>
+      attempt("That file couldn't be opened.", async () => {
+        const opened = await readPolicy(dropped, null);
+        if (await mayDiscard()) show(opened);
+      }),
+    [attempt, mayDiscard, show],
+  );
+
+  const startNew = () => show({ policy: PolicyDocument.createEmpty(), name: 'applocker-policy.xml', handle: null });
+
+  const save = useCallback(
+    (asNew: boolean) =>
+      attempt("The policy couldn't be saved.", async () => {
+        if (!file) return;
+
+        // A box still being typed in only counts once it is left, so leave it first.
+        flushSync(() => (document.activeElement as HTMLElement | null)?.blur());
+        if (isAsking.current) return;
+        if (document.querySelector('.details [aria-invalid="true"]')) {
+          setMessage({ text: "The policy hasn't been saved. Fix the highlighted box first.", isProblem: true });
+          return;
+        }
+
+        const saved = await savePolicy(file.editor.policy.toXml(), file.name, asNew ? null : file.handle);
+        if (saved) {
+          file.editor.markSaved();
+          setFile({ ...file, ...saved });
+          setMessage({
+            text: saved.handle ? `Saved ${saved.name}.` : `Downloaded ${saved.name} to your downloads folder.`,
+            isProblem: false,
+          });
+        }
+      }),
+    [attempt, file],
+  );
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('dialog[open]')) return;
+      const key = event.key.toLowerCase();
+      const isTyping = (event.target as HTMLElement).matches('input[type="text"], input[type="search"], textarea');
+      const actions: Record<string, (() => void) | undefined> = {
+        o: () => void open(),
+        s: file ? () => void save(event.shiftKey) : undefined,
+        // Text boxes have their own undo.
+        z: isTyping ? undefined : () => (event.shiftKey ? editor?.redo() : editor?.undo()),
+        y: isTyping ? undefined : () => editor?.redo(),
+      };
+      const action = actions[key];
+      if (action) {
+        event.preventDefault();
+        action();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, save, file, editor]);
+
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  useEffect(() => {
+    document.title = file ? `${unsaved ? '• ' : ''}${file.name} – AppLocker Policy Editor` : 'AppLocker Policy Editor';
+  }, [file, unsaved]);
+
+  // Undo and redo swap rules for other copies, so find the selected one again by its ID.
+  const current = useMemo(() => {
+    const rules = editor?.policy.findCollection(type)?.rules ?? [];
+    return rules.find((r) => r === selected) ?? rules.find((r) => selected?.id && r.id === selected.id) ?? null;
+  }, [editor, type, selected, version]);
+
+  const risks = useMemo(() => (editor ? findLockoutRisks(editor.policy) : []), [editor, version]);
+
+  const deleteRule = async (rule: Rule) => {
+    const agreed = await confirm({
+      title: 'Delete this rule?',
+      message: `“${ruleName(rule)}” will be removed. You can undo this.`,
+      confirmText: 'Delete rule',
+      danger: true,
+    });
+    if (agreed) {
+      editor?.deleteRule(rule);
+      setMessage({ text: `Deleted “${ruleName(rule)}”. Press Undo to bring it back.`, isProblem: false });
+      document.getElementById('search')?.focus();
+    }
+  };
+
+  return (
+    <div
+      className="app"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        const dropped = event.dataTransfer.files[0];
+        if (dropped) void openDropped(dropped);
+      }}
+    >
+      <header>
+        <span className="brand">AppLocker Policy Editor</span>
+        {file && (
+          <span className="file-name">
+            {file.name}
+            {unsaved && ' (unsaved changes)'}
+          </span>
+        )}
+        <div className="toolbar" role="toolbar" aria-label="Policy">
+          {file && (
+            <>
+              <button type="button" onClick={() => void open()}>
+                Open
+              </button>
+              <button type="button" onClick={() => void save(true)}>
+                Save as
+              </button>
+              <button
+                type="button"
+                disabled={!editor?.undoDescription}
+                title={editor?.undoDescription ? `Undo: ${editor.undoDescription}` : undefined}
+                onClick={() => editor?.undo()}
+              >
+                Undo
+              </button>
+              <button
+                type="button"
+                disabled={!editor?.redoDescription}
+                title={editor?.redoDescription ? `Redo: ${editor.redoDescription}` : undefined}
+                onClick={() => editor?.redo()}
+              >
+                Redo
+              </button>
+            </>
+          )}
+          <select aria-label="Theme" value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
+            <option value="system">Match system</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+          {file && (
+            <button type="button" className="primary" onClick={() => void save(false)}>
+              Save
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div role="status" className={message ? `message ${message.isProblem ? 'risk' : ''}` : undefined}>
+        {message && (
+          <>
+            <span>{message.text}</span>
+            <button type="button" className="link" onClick={() => setMessage(null)}>
+              Dismiss
+            </button>
+          </>
+        )}
+      </div>
+
+      {editor ? (
+        <div className={current ? 'workspace has-details' : 'workspace'}>
+          <nav aria-label="Rule types">
+            <h2>Rule types</h2>
+            <ul>
+              {typesIn(editor.policy).map((option) => {
+                const collection = editor.policy.findCollection(option);
+                return (
+                  <li key={option}>
+                    <button
+                      type="button"
+                      aria-current={option === type ? 'page' : undefined}
+                      onClick={() => {
+                        setType(option);
+                        setSelected(null);
+                      }}
+                    >
+                      <span className="type-name">{typeTitle(option)}</span>
+                      <span className="type-count">{collection?.rules.length ?? 0}</span>
+                      <span className="quiet">{modeName(collection?.mode ?? 'NotConfigured')}</span>
+                      {risks.some((risk) => risk.type === option) && <span className="attention">Needs attention</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <main key={type}>
+            <TypePage
+              type={type}
+              editor={editor}
+              risks={risks.filter((risk) => risk.type === type)}
+              selected={current}
+              onSelect={setSelected}
+            />
+          </main>
+          {current ? (
+            <RuleDetails
+              key={`${type}-${current.id}`}
+              rule={current}
+              type={type}
+              editor={editor}
+              confirm={confirm}
+              onSelect={setSelected}
+              onDelete={() => void deleteRule(current)}
+              onClose={() => setSelected(null)}
+            />
+          ) : (
+            <section className="details placeholder" aria-label="Rule details">
+              <p className="quiet">Choose a rule to see and change its details.</p>
+            </section>
+          )}
+        </div>
+      ) : (
+        <main className="start">
+          <h1>Open an AppLocker policy</h1>
+          <div className="drop-zone">
+            <p>Drop a policy file here</p>
+            <button type="button" className="primary" onClick={() => void open()}>
+              Open a policy file
+            </button>
+          </div>
+          <button type="button" onClick={startNew}>
+            Start a new policy
+          </button>
+          <p className="quiet">Your files stay on this PC. This page doesn't send them anywhere.</p>
+          <h2>Get this PC's policy as a file</h2>
+          <p>In Windows, open PowerShell and run:</p>
+          <code className="command">Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"</code>
+        </main>
+      )}
+
+      {question && (
+        <Dialog
+          title={question.title}
+          confirmText={question.confirmText}
+          danger={question.danger}
+          onConfirm={() => question.answer(true)}
+          onCancel={() => question.answer(false)}
+        >
+          <p>{question.message}</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** The five usual types, then any others the file contains. */
+function typesIn(policy: PolicyDocument): string[] {
+  const known: readonly string[] = KNOWN_TYPES;
+  return [...known, ...policy.collections.map((c) => c.type).filter((type) => !known.includes(type))];
+}

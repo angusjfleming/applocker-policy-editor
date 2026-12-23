@@ -1,0 +1,10 @@
+<AppLockerPolicy Version="1">
+  <RuleCollection Type="Exe" EnforcementMode="AuditOnly">
+    <FilePathRule Id="1" Name="Tools" Description="" UserOrGroupSid="S-1-1-0" Action="Allow"><Conditions><FilePathCondition Path="%PROGRAMFILES%\Tools\*" /></Conditions></FilePathRule>
+    <FilePathRule Id="2" Name="Tools copy" Description="" UserOrGroupSid="S-1-1-0" Action="Allow"><Conditions><FilePathCondition Path="%PROGRAMFILES%\Tools\*" /></Conditions></FilePathRule>
+    <FilePathRule Id="3" Name="Block one tool" Description="" UserOrGroupSid="S-1-5-32-545" Action="Deny"><Conditions><FilePathCondition Path="C:\Program Files\Tools\bad.exe" /></Conditions></FilePathRule>
+    <FilePublisherRule Id="4" Name="Contoso" Description="" UserOrGroupSid="S-1-5-32-544" Action="Allow"><Conditions><FilePublisherCondition PublisherName="O=CONTOSO, C=GB" ProductName="*" BinaryName="*"><BinaryVersionRange LowSection="2.0.0.0" HighSection="*" /></FilePublisherCondition></Conditions></FilePublisherRule>
+    <FilePublisherRule Id="5" Name="Old Contoso" Description="" UserOrGroupSid="S-1-1-0" Action="Deny"><Conditions><FilePublisherCondition PublisherName="O=CONTOSO, C=GB" ProductName="*" BinaryName="*"><BinaryVersionRange LowSection="*" HighSection="1.9.0.0" /></FilePublisherCondition></Conditions></FilePublisherRule>
+    <FileHashRule Id="6" Name="tool.exe" Description="" UserOrGroupSid="S-1-5-21-1-2-3-1001" Action="Deny"><Conditions><FileHashCondition><FileHash Type="SHA256" Data="0xAB12" SourceFileName="tool.exe" SourceFileLength="10" /></FileHashCondition></Conditions></FileHashRule>
+  </RuleCollection>
+</AppLockerPolicy>

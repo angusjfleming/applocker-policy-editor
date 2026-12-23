@@ -1,0 +1,294 @@
+import { readFileSync } from 'node:fs';
+import { expect, type FileChooser, type Page, test } from '@playwright/test';
+import axe from 'axe-core';
+
+const SAMPLE = 'tests/fixtures/sample-policy.xml';
+const REVIEW = 'tests/fixtures/review-policy.xml';
+
+/** Tests cannot drive the system's own file windows, so they use the open and download path other browsers get. */
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { showOpenFilePicker: undefined, showSaveFilePicker: undefined });
+  });
+  await page.goto('/');
+});
+
+async function open(page: Page, file: Parameters<FileChooser['setFiles']>[0]) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /^Open/ }).click();
+  await (await chooser).setFiles(file);
+}
+
+async function saved(page: Page): Promise<string> {
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  return readFileSync(await (await download).path(), 'utf8');
+}
+
+const details = (page: Page) => page.getByRole('region', { name: 'Rule details' });
+
+test('opens a policy, shows its rules and saves it unchanged', async ({ page }) => {
+  await open(page, SAMPLE);
+  await expect(page.getByRole('heading', { name: 'Programs' })).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(3);
+  await expect(page.getByText("1 item here isn't recognised")).toBeVisible();
+  expect(await saved(page)).toContain('FutureRuleType');
+  await expect(page.getByText('Downloaded sample-policy.xml')).toBeVisible();
+});
+
+test('B4: a bad file is explained and leaves the open policy alone', async ({ page }) => {
+  await open(page, SAMPLE);
+  await open(page, { name: 'bad.xml', mimeType: 'text/xml', buffer: Buffer.from('<Something />') });
+  await expect(page.getByText("That file couldn't be opened. This is not an AppLocker policy.")).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(3);
+});
+
+test('edits every part of a rule', async ({ page }) => {
+  await open(page, SAMPLE);
+  await page.getByRole('button', { name: 'Vendor X' }).click();
+  const panel = details(page);
+  await panel.getByLabel('Name', { exact: true }).fill('Vendor X tools');
+  await panel.getByLabel('Product').fill('TOOLBOX');
+  await panel.getByLabel('Lowest version').fill('2.0.0.0');
+  await panel.getByLabel('Action').selectOption('Deny');
+  await panel.getByRole('button', { name: 'Change who it applies to' }).click();
+  await page.getByRole('dialog').getByLabel('Administrators').check();
+  await page.getByRole('button', { name: 'Choose' }).click();
+  await panel.getByRole('button', { name: 'Add exception' }).click();
+  await page.getByRole('dialog').getByLabel('File name').fill('SAFE.EXE');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add exception' }).click();
+  await expect(panel.getByText('VENDOR X LTD, SAFE.EXE')).toBeVisible();
+
+  const xml = await saved(page);
+  expect(xml).toContain('Name="Vendor X tools"');
+  expect(xml).toContain('UserOrGroupSid="S-1-5-32-544" Action="Deny"');
+  expect(xml).toContain('ProductName="TOOLBOX"');
+  expect(xml).toContain('LowSection="2.0.0.0"');
+  expect(xml).toContain('BinaryName="SAFE.EXE"');
+
+  await panel.getByRole('button', { name: /Remove exception/ }).click();
+  expect(await saved(page)).not.toContain('SAFE.EXE');
+});
+
+test('text still being typed is included when saving', async ({ page }) => {
+  await open(page, SAMPLE);
+  await page.getByRole('button', { name: 'Vendor X' }).click();
+  await details(page).getByLabel('Name', { exact: true }).fill('Half typed');
+  const download = page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  expect(readFileSync(await (await download).path(), 'utf8')).toContain('Name="Half typed"');
+});
+
+test('a box with a problem stops the save', async ({ page }) => {
+  await open(page, SAMPLE);
+  await page.getByRole('button', { name: 'Vendor X' }).click();
+  await details(page).getByLabel('Lowest version').fill('two');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText("The policy hasn't been saved.")).toBeVisible();
+});
+
+test('C3: risky and unsupported paths are caught', async ({ page }) => {
+  await open(page, REVIEW);
+  await page.getByRole('button', { name: 'Tools', exact: true }).click();
+  const path = details(page).getByLabel('Folder or file path');
+
+  await path.fill('%USERPROFILE%\\*');
+  await path.press('Enter');
+  await expect(details(page).getByRole('alert')).toContainText("doesn't understand %USERPROFILE%");
+  await details(page).getByRole('button', { name: 'Use %OSDRIVE%\\Users\\*' }).click();
+  await expect(page.getByRole('dialog')).toContainText('easy to get around');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(path).toHaveValue('%PROGRAMFILES%\\Tools\\*');
+
+  await path.fill('%OSDRIVE%\\Users\\*');
+  await path.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Allow it anyway' }).click();
+  await expect(path).toHaveValue('%OSDRIVE%\\Users\\*');
+});
+
+test('D4: delete asks first, and undo restores the rule', async ({ page }) => {
+  await open(page, SAMPLE);
+  const before = await saved(page);
+  await page.getByRole('button', { name: 'Vendor X' }).click();
+  await details(page).getByRole('button', { name: 'Delete rule' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete rule' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(3);
+  expect(await saved(page)).toBe(before);
+});
+
+test('E1 and E11: lockout risks appear and default rules clear them', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  await page.getByRole('button', { name: 'Add default rules' }).click();
+  const storeApps = page.getByRole('button', { name: /Store apps/ });
+  await expect(storeApps).toContainText('Needs attention');
+  await storeApps.click();
+  await expect(page.getByText('Every Store app would be blocked')).toBeVisible();
+  await page.getByRole('button', { name: 'Add default rules' }).click();
+  await expect(page.getByText('Needs attention')).toHaveCount(0);
+});
+
+test('D7, D8 and D9: warnings, search and filters', async ({ page }) => {
+  await open(page, REVIEW);
+  await page.getByText('3 pairs of rules to check').click();
+  await expect(page.getByText('the deny rule wins').first()).toBeVisible();
+  await page.getByRole('searchbox').fill('contoso');
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+});
+
+test('D10: a rule can be changed and undone with the keyboard alone', async ({ page }) => {
+  await open(page, SAMPLE);
+  const tabTo = async (name: string) => {
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab');
+      const label = await page.evaluate(() => {
+        const e = document.activeElement as HTMLInputElement;
+        return e.getAttribute('aria-label') ?? (e.labels?.[0] as HTMLElement | undefined)?.innerText ?? e.innerText;
+      });
+      if (label?.trim() === name) return;
+    }
+    throw new Error(`Could not reach ${name} with Tab.`);
+  };
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await tabTo('Vendor X');
+  await page.keyboard.press('Enter');
+  await tabTo('Name');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Keyboard name');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('tbody')).toContainText('Keyboard name');
+  await tabTo('Delete rule');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('tbody')).toContainText('Vendor X');
+});
+
+test('D11: nothing is cut off from 100% to 200% scaling at 1280 by 720', async ({ page }) => {
+  await open(page, SAMPLE);
+  const noOverflow = async () =>
+    expect(
+      await page.evaluate(() => {
+        const root = document.querySelector('dialog[open]') ?? document.documentElement;
+        const cut = Array.from(root.querySelectorAll<HTMLElement>('button, h1, h2, p, label, td, th')).filter(
+          (e) => e.offsetParent && !e.closest('.visually-hidden') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline',
+        );
+        return [root.scrollWidth - root.clientWidth, cut.map((e) => e.outerHTML.slice(0, 80))];
+      }),
+    ).toEqual([0, []]);
+
+  for (const scale of [1, 1.25, 1.5, 2]) {
+    await page.setViewportSize({ width: Math.floor(1280 / scale), height: 720 / scale });
+    await noOverflow();
+    await page.getByRole('button', { name: 'Vendor X' }).click();
+    await noOverflow();
+    await details(page).getByRole('button', { name: 'Change who it applies to' }).click();
+    await noOverflow();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await details(page).getByRole('button', { name: 'Add exception' }).click();
+    await noOverflow();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: /Installers/ }).click();
+    await page.getByRole('button', { name: /Programs/ }).click();
+  }
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`D12: contrast and labels are right in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.evaluate(axe.source);
+    const check = async () => {
+      const problems = await page.evaluate(async () => {
+        const { violations } = await (window as unknown as { axe: typeof import('axe-core') }).axe.run();
+        return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`);
+      });
+      expect(problems).toEqual([]);
+    };
+    await check();
+    await open(page, REVIEW);
+    await page.getByText('3 pairs of rules to check').click();
+    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    await check();
+    await details(page).getByRole('button', { name: 'Add exception' }).click();
+    await check();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByLabel('Enabled').check({ force: true });
+    await expect(page.getByText('This could lock people out')).toBeVisible();
+    await check();
+  });
+}
+
+test('F1: the chosen theme is remembered', async ({ page }) => {
+  await page.getByLabel('Theme').selectOption('dark');
+  await page.reload();
+  await expect(page.getByLabel('Theme')).toHaveValue('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('F5: nothing is sent after the page loads, and sending is blocked', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (/^https?:/.test(request.url())) requests.push(request.url());
+  });
+  await open(page, SAMPLE);
+  await page.getByRole('button', { name: 'Vendor X' }).click();
+  await details(page).getByLabel('Name', { exact: true }).fill('Changed');
+  await saved(page);
+  expect(requests).toEqual([]);
+  expect(await page.evaluate(() => fetch('/').then(() => 'sent', () => 'blocked'))).toBe('blocked');
+});
+
+test('B7: a 5,000-rule policy loads within 10 seconds and stays quick to edit', async ({ page }) => {
+  const rules = Array.from({ length: 5000 }, (_, i) =>
+    `<FilePathRule Id="id-${i}" Name="Rule ${i}" Description="" UserOrGroupSid="S-1-1-0" Action="${i % 2 ? 'Deny' : 'Allow'}"><Conditions><FilePathCondition Path="%PROGRAMFILES%\\App${i}\\*" /></Conditions></FilePathRule>`);
+  const xml = `<AppLockerPolicy Version="1"><RuleCollection Type="Exe" EnforcementMode="Enabled">${rules.join('')}</RuleCollection></AppLockerPolicy>`;
+  const start = Date.now();
+  await open(page, { name: 'large.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
+  await expect(page.getByText('5,000 rules')).toBeVisible();
+  const loaded = Date.now() - start;
+  await page.getByRole('searchbox').fill('Rule 4999');
+  await page.getByRole('button', { name: 'Rule 4999' }).click();
+  const editStart = Date.now();
+  await details(page).getByLabel('Action').selectOption('Allow');
+  await expect(page.locator('tbody .chip.allow')).toHaveCount(1);
+  console.log(`Loaded in ${loaded} ms, edited in ${Date.now() - editStart} ms.`);
+  expect(loaded).toBeLessThan(10_000);
+  expect(Date.now() - editStart).toBeLessThan(2_000);
+});
+
+test('leaving with unsaved changes asks first', async ({ page }) => {
+  await open(page, SAMPLE);
+  await page.getByLabel('Audit only').check({ force: true });
+  await expect(page.getByText('(unsaved changes)')).toBeVisible();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Discard unsaved changes?');
+});
+
+test('saves back to the same file where the browser allows it', async ({ page }) => {
+  await page.evaluate((xml) => {
+    const written: string[] = [];
+    const handle = {
+      name: 'mine.xml',
+      getFile: async () => new File([xml], 'mine.xml'),
+      createWritable: async () => ({ write: async (text: string) => void written.push(text), close: async () => {} }),
+    };
+    Object.assign(window, { showOpenFilePicker: async () => [handle], written });
+  }, readFileSync(SAMPLE, 'utf8'));
+  await page.getByRole('button', { name: /^Open/ }).click();
+  await page.getByLabel('Audit only').check({ force: true });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved mine.xml.')).toBeVisible();
+  const written = await page.evaluate(() => (window as unknown as { written: string[] }).written);
+  expect(written).toHaveLength(1);
+  expect(written[0]).toContain('Type="Exe" EnforcementMode="AuditOnly"');
+});
