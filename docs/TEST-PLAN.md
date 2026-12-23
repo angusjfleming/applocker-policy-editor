@@ -13,6 +13,7 @@ This plan defines how we judge that the app works. The web version comes first. 
 - Rule creation from real files: `EXE`, `DLL`, `MSI`, scripts (`.ps1`, `.bat`, `.cmd`, `.js`, `.vbs`), and packaged apps (MSIX/Appx, also called Store apps).
 - Rule types: publisher, file hash, and path. Rule scope (Everyone or specific users and groups), exceptions, and per-collection enforcement mode (Not configured, Audit only, Enabled).
 - A review of changes, with lockout warnings, before saving.
+- Checking a policy against an exported AppLocker event log, in XML.
 
 **What a browser cannot do**
 
@@ -150,13 +151,24 @@ In the web version, "apply" means saving the policy from the Review changes scre
 |---|---|---|---|
 | I1 | MUST | Run the full scenario in E6 from a clean Windows 11 snapshot, three times, reverting the snapshot between runs. | Same result all three times. |
 
+### J. Checking a policy against an event log (G1 to G3)
+
+| ID | Pri | Test | Pass criterion |
+|---|---|---|---|
+| J1 | MUST | On the VM, check a log against a policy, then run `Test-AppLockerPolicy` for the same files and user. | Every "allowed" and "blocked" answer matches. |
+| J2 | MUST | On the VM, check a log against the same policy that was active when it was recorded. | Every "allowed" and "blocked" answer matches what Windows recorded. |
+| J3 | MUST | Check events that depend on an unknown group or a missing hash. | Each says "can't tell" and gives the reason. None says "allowed". |
+| J4 | MUST | Open a damaged file, an unrelated log, and an empty log. | Each gets a specific message. The open policy is unchanged. |
+| J5 | SHOULD | Check a log of 10,000 events. | Completes within 10 seconds on the reference VM. The page stays responsive. |
+| J6 | MUST | Record network traffic during a check. | Nothing is sent. |
+
 ---
 
 ## 4. Test harness (how these get run)
 
-- **Logic tests:** `npm test`. B3 to B6, C3, D2 to D9, E1, E11.
-- **Browser tests:** `npm run test:browser`, in Edge, Chrome, and Firefox on every pull request. B4, B7, C3, D2, D4, D7 to D12, E1, E11, F1, F5.
-- **Windows VM tests:** C1, C2, C5, E5, E6, I1. Each run starts from a clean snapshot. The policy is exported from the site and imported by hand.
+- **Logic tests:** `npm test`. B3 to B6, C3, D2 to D9, E1, E11, J3, J4.
+- **Browser tests:** `npm run test:browser`, in Edge, Chrome, and Firefox on every pull request. B4, B7, C3, D2, D4, D7 to D12, E1, E11, F1, F5, J4 to J6.
+- **Windows VM tests:** C1, C2, C5, E5, E6, I1, J1, J2. Each run starts from a clean snapshot. The policy is exported from the site and imported by hand.
 - **Human tests:** A6, H1, H2, F4, and a visual check of D11 and D12.
 
 Tests for screens that do not exist yet are written with the screen.
@@ -168,9 +180,9 @@ Tests for screens that do not exist yet are written with the screen.
 | Gate | MUST items that block the gate | Notes |
 |---|---|---|
 | G0 | A6 | |
-| G1 | B3, B4, C9, G3 | |
-| G2 | B2, C3, C4, C6, C8, D1, D2, D3, D4, D6, D10, E1, E3, E11, F5 | All E items are mandatory with no waiver. |
-| G3 | C1, C2, C5, E5, E6, I1 | Clean snapshot run. I1 is three times. |
+| G1 | B3, B4, C9, G3, J3 | |
+| G2 | B2, C3, C4, C6, C8, D1, D2, D3, D4, D6, D10, E1, E3, E11, F5, J4, J6 | All E items are mandatory with no waiver. |
+| G3 | C1, C2, C5, E5, E6, I1, J1, J2 | Clean snapshot run. I1 is three times. |
 | G4 | H1 | |
 
 ---

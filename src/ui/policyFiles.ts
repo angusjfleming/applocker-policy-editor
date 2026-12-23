@@ -1,3 +1,4 @@
+import { type EventLog, readEventLog } from '../policy/events';
 import { decodePolicy } from '../policy/files';
 import { PolicyDocument } from '../policy/policy';
 
@@ -23,21 +24,42 @@ const types = [{ description: 'AppLocker policy', accept: { 'text/xml': ['.xml']
 
 /** Returns null if the person cancels. */
 export async function pickPolicy(): Promise<OpenedPolicy | null> {
+  const file = await pickFile(types, '.xml');
+  return file ? readPolicy(file) : null;
+}
+
+export interface OpenedLog {
+  log: EventLog;
+  name: string;
+}
+
+/** Returns null if the person cancels. Log files can be picked too, so that the reason they can't be read is shown. */
+export async function pickEventLog(): Promise<OpenedLog | null> {
+  const file = await pickFile(
+    [{ description: 'AppLocker event log', accept: { 'text/xml': ['.xml'], 'application/octet-stream': ['.evtx'] } }],
+    '.xml,.evtx',
+  );
+  if (!file) {
+    return null;
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return { log: readEventLog(bytes, decodePolicy(bytes)), name: file.name };
+}
+
+async function pickFile(pickerTypes: object[], accept: string): Promise<File | null> {
   if (pickers.showOpenFilePicker) {
-    const handles = await unlessCancelled(pickers.showOpenFilePicker({ types }));
-    const handle = handles?.[0];
-    return handle ? readPolicy(await handle.getFile()) : null;
+    const handles = await unlessCancelled(pickers.showOpenFilePicker({ types: pickerTypes }));
+    return (await handles?.[0]?.getFile()) ?? null;
   }
 
-  const file = await new Promise<File | null>((resolve) => {
+  return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.xml';
+    input.accept = accept;
     input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
     input.addEventListener('cancel', () => resolve(null));
     input.click();
   });
-  return file ? readPolicy(file) : null;
 }
 
 export async function readPolicy(file: File): Promise<OpenedPolicy> {
