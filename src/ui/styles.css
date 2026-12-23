@@ -1,22 +1,27 @@
 :root {
   color-scheme: light dark;
-  --page: light-dark(#ffffff, #1c1c1e);
-  --panel: light-dark(#f3f4f6, #252526);
-  --line: light-dark(#c9ccd1, #454548);
-  --box-line: light-dark(#80848c, #85858a);
-  --ink: light-dark(#1b1b1f, #ffffff);
-  --quiet: light-dark(#55585f, #b8b8bc);
-  --accent: light-dark(#0b5c99, #60cdff);
-  --on-accent: light-dark(#ffffff, #0b1a24);
-  --selected: light-dark(#dcebf7, #12344a);
-  --hover: light-dark(#e9ebee, #323234);
-  --chip: light-dark(#dfe4ea, #38424f);
-  --allow: light-dark(#cdebd4, #1d4d2b);
-  --deny: light-dark(#f8d3d6, #6b2327);
-  --note: light-dark(#fff3d6, #433519);
-  --note-line: light-dark(#b77900, #e0a93b);
-  --risk: light-dark(#fde7e9, #4a1f22);
-  --risk-ink: light-dark(#a31c26, #ff9a9e);
+  --page: light-dark(#ffffff, #101318);
+  --panel: light-dark(#eef1f5, #1a1f27);
+  --line: light-dark(#cfd5de, #323a46);
+  --box-line: light-dark(#76808e, #7d8896);
+  --ink: light-dark(#10141b, #f7f9fc);
+  --quiet: light-dark(#4d5664, #aeb8c6);
+  --accent: light-dark(#0a4fe0, #7db0ff);
+  --on-accent: light-dark(#ffffff, #071630);
+  --selected: light-dark(#dde8ff, #16294d);
+  --hover: light-dark(#e3e8ef, #252c37);
+  --bar: #10141b;
+  /* What Windows does with a type's rules: blocks, only records, or nothing. */
+  --blocking: #0a4fe0;
+  --on-blocking: #ffffff;
+  --audit: #ffb81c;
+  --on-audit: #1d1500;
+  --off: light-dark(#d5dbe4, #343d4a);
+  --on-off: light-dark(#10141b, #ffffff);
+  --deny: light-dark(#c4142b, #d92c42);
+  --note: light-dark(#fff0c9, #3b2e10);
+  --risk: light-dark(#ffe1e4, #4b161d);
+  --risk-ink: light-dark(#a80f24, #ffa3ac);
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 0.875rem;
   line-height: 1.45;
@@ -60,14 +65,22 @@ fieldset {
   min-width: 0;
 }
 
+h1,
+h2 {
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
 h1 {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 2.5rem;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
 }
 
 h2 {
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  line-height: 1.25;
 }
 
 :focus-visible {
@@ -104,7 +117,15 @@ select option {
 }
 
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
   cursor: pointer;
+}
+
+svg {
+  flex-shrink: 0;
 }
 
 button:hover:not(:disabled) {
@@ -133,6 +154,7 @@ button.danger {
 }
 
 button.link {
+  display: inline;
   min-height: 0;
   padding: 0.1rem 0.25rem;
   border-color: transparent;
@@ -201,21 +223,25 @@ input[type='radio'] {
   user-select: all;
 }
 
-.chip {
-  display: inline-block;
-  padding: 0.1rem 0.55rem;
-  border-radius: 5px;
-  background: var(--chip);
-  font-size: 0.8rem;
+.action,
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   white-space: nowrap;
 }
 
-.chip.allow {
-  background: var(--allow);
+.kind svg {
+  color: var(--quiet);
 }
 
-.chip.deny {
+.action.deny {
+  margin-left: -0.45rem;
+  padding: 0.15rem 0.6rem 0.15rem 0.45rem;
+  border-radius: 4px;
   background: var(--deny);
+  color: #ffffff;
+  font-weight: 600;
 }
 
 .segmented {
@@ -277,7 +303,7 @@ header {
   align-items: center;
   gap: 0.35rem 1rem;
   padding: 0.5rem 1rem;
-  background: #0f3d63;
+  background: var(--bar);
   color: #ffffff;
 }
 
@@ -286,12 +312,12 @@ header :focus-visible {
 }
 
 .brand {
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: 1.15rem;
+  font-weight: 700;
 }
 
 .file-name {
-  color: #d5e3ef;
+  color: #c3ccd9;
   overflow-wrap: anywhere;
 }
 
@@ -311,14 +337,14 @@ header :focus-visible {
 
 .toolbar button:not(.primary):hover:not(:disabled),
 .toolbar select:hover {
-  background: #1d5583;
+  background: #2b3442;
 }
 
 .toolbar button.primary,
 .toolbar button.primary:hover {
-  border-color: #60cdff;
-  background: #60cdff;
-  color: #0b1a24;
+  border-color: #ffffff;
+  background: #ffffff;
+  color: var(--bar);
 }
 
 .message {
@@ -338,6 +364,11 @@ header :focus-visible {
   gap: 0.5rem;
 }
 
+.message.starting {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
 .message.risk {
   background: var(--risk);
 }
@@ -347,7 +378,8 @@ header :focus-visible {
 .workspace {
   display: grid;
   flex: 1;
-  grid-template-columns: 13rem minmax(0, 1fr) 21rem;
+  grid-template-columns: 16.5rem minmax(0, 1fr) 22rem;
+  overflow-x: clip;
 }
 
 nav {
@@ -356,17 +388,15 @@ nav {
 }
 
 nav h2 {
-  padding: 1rem 1rem 0.5rem;
-  color: var(--quiet);
-  font-size: 0.8rem;
+  padding: 1.25rem 1rem 0.75rem;
 }
 
 nav button {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 0.5rem;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 0.75rem;
   width: 100%;
-  padding: 0.6rem 1rem;
+  padding: 0.7rem 1rem 0.7rem 0.75rem;
   border: 0;
   border-left: 4px solid transparent;
   border-radius: 0;
@@ -385,41 +415,111 @@ nav button[aria-current]:hover:not(:disabled) {
 
 nav button[aria-current] .type-name {
   color: var(--accent);
+}
+
+.type-name {
+  font-size: 1rem;
   font-weight: 600;
 }
 
 .type-count {
-  color: var(--quiet);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.type-icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 6px;
+}
+
+.blocking {
+  background: var(--blocking);
+  color: var(--on-blocking);
+}
+
+.audit {
+  background: var(--audit);
+  color: var(--on-audit);
+}
+
+.off {
+  background: var(--off);
+  color: var(--on-off);
 }
 
 .attention {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
+  font-weight: 600;
   color: var(--risk-ink);
   font-size: 0.8rem;
 }
 
 main {
   min-width: 0;
-  padding: 1.1rem 1.25rem 2rem;
 }
 
-.page-title {
+.page {
+  padding: 1.25rem 1.5rem 2rem;
+}
+
+.band {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: 1rem 1.25rem;
+  min-height: 8.5rem;
+  padding: 1.5rem;
 }
 
-.mode-help {
-  margin: 0.4rem 0 1rem;
+.band-text {
+  flex: 1 1 16rem;
+}
+
+.band p {
+  margin-top: 0.4rem;
+  font-size: 1rem;
+}
+
+.band .segmented {
+  border-color: currentColor;
+}
+
+.band .segmented label:hover span {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.band .segmented label input:checked + span {
+  background: var(--on-band);
+  color: var(--band);
+}
+
+.band .segmented label input:focus-visible + span {
+  outline-color: currentColor;
+}
+
+.band.blocking {
+  --band: var(--blocking);
+  --on-band: var(--on-blocking);
+}
+
+.band.audit {
+  --band: var(--audit);
+  --on-band: var(--on-audit);
+}
+
+.band.off {
+  --band: var(--off);
+  --on-band: var(--on-off);
 }
 
 .panel {
   margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  padding: 1rem 1.25rem;
   background: var(--panel);
 }
 
@@ -434,12 +534,10 @@ main {
 }
 
 .panel.risk {
-  border-color: var(--risk-ink);
   background: var(--risk);
 }
 
 .panel.notes {
-  border-color: var(--note-line);
   background: var(--note);
 }
 
@@ -474,7 +572,7 @@ table {
 
 th {
   padding: 0.45rem 0.6rem;
-  background: var(--panel);
+  border-bottom: 2px solid var(--ink);
   color: var(--quiet);
   font-size: 0.8rem;
   font-weight: 600;
@@ -482,7 +580,7 @@ th {
 }
 
 td {
-  padding: 0.5rem 0.6rem;
+  padding: 0.75rem 0.6rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -512,12 +610,13 @@ tbody tr.selected {
   padding: 0;
   border: 0;
   background: none;
+  font-size: 1rem;
+  font-weight: 600;
   text-align: left;
 }
 
 .selected .rule-name {
   color: var(--accent);
-  font-weight: 600;
 }
 
 .empty {
@@ -551,7 +650,7 @@ section.details {
   overflow-wrap: anywhere;
 }
 
-.back {
+.details .back {
   display: none;
 }
 
@@ -628,35 +727,67 @@ section.details {
 
 .start {
   display: grid;
-  gap: 1rem;
-  justify-items: start;
-  width: min(44rem, 100%);
-  margin: 0 auto;
-  padding-top: 2.5rem;
+  flex: 1;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 
 .drop-zone {
-  display: grid;
-  gap: 0.75rem;
-  place-items: center;
-  width: 100%;
-  padding: 2.5rem 1rem;
-  border: 1px dashed var(--box-line);
-  border-radius: 4px;
-  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 1.25rem;
+  padding: clamp(1.5rem, 5vw, 4.5rem);
+  background: var(--blocking);
+  color: var(--on-blocking);
+}
+
+.drop-zone.dragging {
+  outline: 4px dashed #ffffff;
+  outline-offset: -1.25rem;
+}
+
+.drop-zone h1 {
+  font-size: clamp(2.75rem, 6.5vw, 6rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
 }
 
 .drop-zone p {
-  font-size: 1.05rem;
+  font-size: 1.25rem;
+}
+
+.drop-zone button,
+.drop-zone button:hover:not(:disabled) {
+  min-height: 3.25rem;
+  padding: 0.5rem 1.5rem;
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #0a4fe0;
+  font-size: 1.1rem;
   font-weight: 600;
 }
 
-.start h2 {
-  margin-top: 1rem;
+.drop-zone button:hover:not(:disabled) {
+  background: #dde8ff;
 }
 
-.start .command {
-  width: 100%;
+.drop-zone :focus-visible {
+  outline-color: #ffffff;
+}
+
+.start-options {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2.5rem;
+  padding: clamp(1.5rem, 4vw, 4.5rem) clamp(1.5rem, 3vw, 3rem);
+}
+
+.start-options section {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
 }
 
 /* Dialogs */
@@ -714,11 +845,31 @@ dialog::backdrop {
   gap: 0.5rem;
 }
 
+/* Movement shows where the details came from and that the mode changed. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .band,
+  .type-icon {
+    transition: background-color 200ms;
+  }
+
+  section.details:not(.placeholder) {
+    animation: arrive 180ms ease-out;
+  }
+
+  @keyframes arrive {
+    from {
+      transform: translateX(1.5rem);
+      opacity: 0;
+    }
+  }
+}
+
 /* Small windows, and large ones at high zoom */
 
 @media (max-width: 62rem) {
   .workspace {
-    grid-template-columns: 11rem minmax(0, 1fr);
+    grid-template-columns: 13rem minmax(0, 1fr);
   }
 
   .details.placeholder,
@@ -732,7 +883,7 @@ dialog::backdrop {
     border-left: 0;
   }
 
-  .back {
+  .details .back {
     display: inline-block;
     margin-bottom: 0.5rem;
   }
@@ -741,6 +892,19 @@ dialog::backdrop {
 @media (max-width: 42rem) {
   .workspace {
     display: block;
+  }
+
+  .start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .band {
+    min-height: 0;
+  }
+
+  .type-icon {
+    width: 2rem;
+    height: 2rem;
   }
 
   nav {

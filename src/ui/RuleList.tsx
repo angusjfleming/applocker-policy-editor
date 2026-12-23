@@ -1,8 +1,10 @@
+import { Ban, Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { accountName } from '../policy/accounts';
 import { filterRules } from '../policy/filter';
 import { describeCondition, kindName, ruleName } from '../policy/names';
 import type { Action, Rule } from '../policy/policy';
+import { KindIcon } from './icons';
 
 interface RuleListProps {
   rules: Rule[];
@@ -87,10 +89,16 @@ export function RuleList({ rules, selected, onSelect }: RuleListProps) {
                   </span>
                 </td>
                 <td>
-                  <span className={`chip ${rule.action === 'Deny' ? 'deny' : 'allow'}`}>{rule.action}</span>
+                  <span className={`action ${rule.action === 'Deny' ? 'deny' : 'allow'}`}>
+                    {rule.action === 'Deny' ? <Ban size={16} aria-hidden /> : <Check size={16} aria-hidden />}
+                    {rule.action}
+                  </span>
                 </td>
                 <td>
-                  <span className="chip">{kindName(rule)}</span>
+                  <span className="kind">
+                    <KindIcon rule={rule} />
+                    {kindName(rule)}
+                  </span>
                 </td>
               </tr>
             ))}

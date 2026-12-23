@@ -4,6 +4,7 @@ import type { PolicyEditor } from '../policy/editor';
 import { modeName, typePlural, typeTitle } from '../policy/names';
 import type { Mode, Rule } from '../policy/policy';
 import { findRuleNotes, type LockoutRisk } from '../policy/review';
+import { effectOf, TypeIcon } from './icons';
 import { RuleList } from './RuleList';
 
 const MODES: Mode[] = ['NotConfigured', 'AuditOnly', 'Enabled'];
@@ -29,8 +30,12 @@ export function TypePage({ type, editor, risks, selected, onSelect }: TypePagePr
 
   return (
     <>
-      <div className="page-title">
-        <h1>{typeTitle(type)}</h1>
+      <div className={`band ${effectOf(collection)}`}>
+        <TypeIcon type={type} size={44} />
+        <div className="band-text">
+          <h1>{typeTitle(type)}</h1>
+          <p>{explainMode(mode, type, rules.length)}</p>
+        </div>
         <fieldset className="segmented">
           <legend className="visually-hidden">Mode for {typeTitle(type)}</legend>
           {MODES.map((option) => (
@@ -46,8 +51,8 @@ export function TypePage({ type, editor, risks, selected, onSelect }: TypePagePr
           ))}
         </fieldset>
       </div>
-      <p className="quiet mode-help">{explainMode(mode, type, rules.length)}</p>
 
+      <div className="page">
       {(risks.length > 0 || (rules.length === 0 && missing.length > 0)) && (
         <div className={risks.length > 0 ? 'panel risk' : 'panel'}>
           {risks.length > 0 ? (
@@ -96,6 +101,7 @@ export function TypePage({ type, editor, risks, selected, onSelect }: TypePagePr
       )}
 
       <RuleList rules={rules} selected={selected} onSelect={onSelect} />
+      </div>
     </>
   );
 }

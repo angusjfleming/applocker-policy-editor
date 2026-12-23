@@ -225,7 +225,7 @@ test('D11: nothing is cut off from 100% to 200% scaling at 1280 by 720', async (
 
 for (const theme of ['light', 'dark'] as const) {
   test(`D12: contrast and labels are right in the ${theme} theme`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: theme });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await page.evaluate(axe.source);
     const check = async () => {
       const problems = await page.evaluate(async () => {
@@ -280,7 +280,7 @@ test('B7: a 5,000-rule policy loads within 10 seconds and stays quick to edit', 
   await page.getByRole('button', { name: 'Rule 4999' }).click();
   const editStart = Date.now();
   await details(page).getByLabel('Action').selectOption('Allow');
-  await expect(page.locator('tbody .chip.allow')).toHaveCount(1);
+  await expect(page.locator('tbody .action.allow')).toHaveCount(1);
   console.log(`Loaded in ${loaded} ms, edited in ${Date.now() - editStart} ms.`);
   expect(loaded).toBeLessThan(10_000);
   expect(Date.now() - editStart).toBeLessThan(2_000);

@@ -1,3 +1,4 @@
+import { FilePlus2, FolderOpen, Redo2, Save, SaveAll, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { PolicyEditor } from '../policy/editor';
@@ -6,6 +7,7 @@ import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
 import { findLockoutRisks } from '../policy/review';
 import { Dialog } from './Dialog';
+import { effectOf, TypeIcon } from './icons';
 import { type OpenedPolicy, pickPolicy, readPolicy, savePolicy } from './policyFiles';
 import { type Confirm, RuleDetails } from './RuleDetails';
 import { type Theme, useTheme } from './theme';
@@ -29,6 +31,7 @@ export function App() {
   const [selected, setSelected] = useState<Rule | null>(null);
   const [message, setMessage] = useState<{ text: string; isProblem: boolean } | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
+  const [isDragging, setDragging] = useState(false);
   const isAsking = useRef(false);
   const [theme, setTheme] = useTheme();
 
@@ -198,9 +201,16 @@ export function App() {
   return (
     <div
       className="app"
-      onDragOver={(event) => event.preventDefault()}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
       onDrop={(event) => {
         event.preventDefault();
+        setDragging(false);
         const dropped = event.dataTransfer.files[0];
         if (dropped) void openDropped(dropped);
       }}
@@ -217,9 +227,11 @@ export function App() {
           {file && (
             <>
               <button type="button" onClick={() => void open()}>
+                <FolderOpen size={16} aria-hidden />
                 Open
               </button>
               <button type="button" onClick={() => void save(true)}>
+                <SaveAll size={16} aria-hidden />
                 Save as
               </button>
               <button
@@ -228,6 +240,7 @@ export function App() {
                 title={editor?.undoDescription ? `Undo: ${editor.undoDescription}` : undefined}
                 onClick={() => editor?.undo()}
               >
+                <Undo2 size={16} aria-hidden />
                 Undo
               </button>
               <button
@@ -236,6 +249,7 @@ export function App() {
                 title={editor?.redoDescription ? `Redo: ${editor.redoDescription}` : undefined}
                 onClick={() => editor?.redo()}
               >
+                <Redo2 size={16} aria-hidden />
                 Redo
               </button>
             </>
@@ -247,6 +261,7 @@ export function App() {
           </select>
           {file && (
             <button type="button" className="primary" onClick={() => void save(false)}>
+              <Save size={16} aria-hidden />
               Save
             </button>
           )}
@@ -265,7 +280,7 @@ export function App() {
       </div>
 
       {editor && removableDefaults.length > 0 && (
-        <section className="message" aria-label="Default rules">
+        <section className="message starting" aria-label="Default rules">
           <span>
             This new policy starts with Microsoft's default rules, which keep Windows and installed apps working. They
             are in Audit only, so nothing is blocked yet.
@@ -301,6 +316,9 @@ export function App() {
                         setSelected(null);
                       }}
                     >
+                      <span className={`type-icon ${effectOf(collection)}`}>
+                        <TypeIcon type={option} size={20} />
+                      </span>
                       <span className="type-name">{typeTitle(option)}</span>
                       <span className="type-count">{collection?.rules.length ?? 0}</span>
                       <span className="quiet">{modeName(collection?.mode ?? 'NotConfigured')}</span>
@@ -339,20 +357,30 @@ export function App() {
         </div>
       ) : (
         <main className="start">
-          <h1>Open an AppLocker policy</h1>
-          <div className="drop-zone">
-            <p>Drop a policy file here</p>
-            <button type="button" className="primary" onClick={() => void open()}>
+          <div className={isDragging ? 'drop-zone dragging' : 'drop-zone'}>
+            <h1>Open an AppLocker policy</h1>
+            <p>{isDragging ? 'Let go to open this file' : 'Drop a policy file here, or choose one.'}</p>
+            <button type="button" onClick={() => void open()}>
+              <FolderOpen size={20} aria-hidden />
               Open a policy file
             </button>
           </div>
-          <button type="button" onClick={startNew}>
-            Start a new policy
-          </button>
-          <p className="quiet">Your files stay on this PC. This page doesn't send them anywhere.</p>
-          <h2>Get this PC's policy as a file</h2>
-          <p>In Windows, open PowerShell and run:</p>
-          <code className="command">Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"</code>
+          <div className="start-options">
+            <section>
+              <h2>No policy yet?</h2>
+              <p>A new policy includes Microsoft's default rules, which keep Windows and installed apps working.</p>
+              <button type="button" onClick={startNew}>
+                <FilePlus2 size={16} aria-hidden />
+                Start a new policy
+              </button>
+            </section>
+            <section>
+              <h2>Get this PC's policy as a file</h2>
+              <p>In Windows, open PowerShell and run:</p>
+              <code className="command">Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"</code>
+            </section>
+            <p className="quiet">Your files stay on this PC. This page doesn't send them anywhere.</p>
+          </div>
         </main>
       )}
 
