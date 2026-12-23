@@ -43,6 +43,7 @@ test('shows what the policy would do, and follows changes to it', async ({ page 
   await expect(row(page, 'setup.exe')).toContainText('No rule allows it.');
   await expect(row(page, 'REPORT.EXE')).toContainText("Can't tell");
   await expect(page.getByText('1 other AppLocker event skipped')).toBeVisible();
+  await expect(page.getByText(/EXE and DLL starts .*2026/)).toBeVisible();
 
   await page.getByLabel('S-1-5-21-1-2-3-1002 is in S-1-5-21-1-2-3-1001').selectOption('Yes');
   await expect(row(page, 'REPORT.EXE')).toContainText('“Vendor X” allows it.');

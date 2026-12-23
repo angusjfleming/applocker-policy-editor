@@ -56,7 +56,9 @@ describe('reading an event log', () => {
     expect([...log.apps[0]!.recorded]).toEqual(['allowed', 'audited']);
     expect(log.apps[1]!.signature).toEqual({ publisher: 'CN=M, C=US', product: 'CALC', binary: 'APPX', version: '11.2607.0.00' });
     expect(log.first?.toISOString()).toBe('2026-12-01T10:00:00.000Z');
-    expect([...log.logs]).toEqual(['EXE and DLL', 'Packaged app-Execution']);
+    expect([...log.logs.keys()]).toEqual(['EXE and DLL', 'Packaged app-Execution']);
+    expect(log.logs.get('EXE and DLL')?.toISOString()).toBe('2026-12-01T10:00:00.000Z');
+    expect(log.logs.get('Packaged app-Execution')?.toISOString()).toBe('2026-12-23T16:21:15.207Z');
   });
 
   it('reads events with nothing around them, and ignores characters XML does not allow', () => {
@@ -93,7 +95,7 @@ describe('reading an .evtx file', () => {
       read(xml).apps.map(({ key, count, recorded, ...rest }) => rest),
     );
     expect(log.first?.toISOString()).toBe('2026-12-23T16:21:15.000Z');
-    expect([...log.logs]).toEqual(['EXE and DLL', 'MSI and Script']);
+    expect([...log.logs.keys()]).toEqual(['EXE and DLL', 'MSI and Script']);
   });
 
   it('J4: counts damaged parts, and never uses what is in them', () => {

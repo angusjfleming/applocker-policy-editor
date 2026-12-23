@@ -63,6 +63,7 @@ export function LogPage(props: LogPageProps) {
       (!wanted || `${app.path} ${app.fullPath} ${app.packageName} ${app.user}`.toLowerCase().includes(wanted)),
   );
   const countOf = (outcome: Outcome) => results.filter(({ verdict }) => verdict.outcome === outcome).length;
+  const hasDlls = log.apps.some((app) => app.type === 'Dll');
   const missingLogs = LOG_NAMES.filter((name) => !log.logs.has(name));
 
   return (
@@ -78,6 +79,11 @@ export function LogPage(props: LogPageProps) {
         {opened.name} records {plural(log.apps.length, 'app')} running between {formatTime(log.first)} and{' '}
         {formatTime(log.last)}. Results show what this policy would do with each one once its rules are enforced. Apps
         that didn't run in that time aren't covered.
+      </p>
+      <p className="log-about">
+        Windows overwrites the oldest events when a log is full
+        {hasDlls && ', and recording DLLs can fill one within seconds'}. Check that each log goes back far enough:{' '}
+        {[...log.logs].map(([name, start]) => `${name} starts ${formatTime(start)}`).join('; ')}.
       </p>
       {log.unreadableCount > 0 && (
         <p className="panel">

@@ -43,8 +43,8 @@ export interface EventLog {
   hasLostCharacters: boolean;
   first: Date | null;
   last: Date | null;
-  /** The AppLocker logs that have at least one event in the file. */
-  logs: Set<string>;
+  /** The AppLocker logs that have at least one event in the file, and when the first of those was. */
+  logs: Map<string, Date | null>;
 }
 
 /** What text conversion leaves behind when it doesn't recognise a character. */
@@ -95,7 +95,7 @@ export function readEventLog(bytes: Uint8Array, text: string): EventLog {
   }
 
   const apps = new Map<string, LoggedApp>();
-  const logs = new Set<string>();
+  const logs = new Map<string, Date | null>();
   let checkedCount = 0;
   let first: Date | null = null;
   let last: Date | null = null;
@@ -108,11 +108,14 @@ export function readEventLog(bytes: Uint8Array, text: string): EventLog {
     }
 
     checkedCount++;
-    logs.add(valueOf(event, 'Channel').slice(LOG_PREFIX.length));
+    const logName = valueOf(event, 'Channel').slice(LOG_PREFIX.length);
+    const logStart = logs.get(logName) ?? null;
+    logs.set(logName, logStart);
     const time = new Date(elementIn(event, 'TimeCreated')?.getAttribute('SystemTime') ?? '');
     if (!Number.isNaN(time.getTime())) {
       if (!first || time < first) first = time;
       if (!last || time > last) last = time;
+      if (!logStart || time < logStart) logs.set(logName, time);
     }
 
     const known = apps.get(app.key) ?? app;
