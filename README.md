@@ -2,7 +2,7 @@
 
 A website for viewing and editing Windows AppLocker policies without touching XML. Open a policy file, change it, and save it. Files stay on your PC: the page blocks itself from sending anything.
 
-**Status:** early build. You can open, view, search, edit and save policies. You can also make rules from programs, DLLs, installers, scripts and Store apps. Before each save, the site shows what changed and refuses to save a policy that could lock people out. Windows 11 Pro has accepted policies saved by the site, tested in Audit only and not yet in Enabled.
+**Status:** preview. Testing on a clean Windows virtual machine isn't finished, so try each policy on a test PC, in Audit only, before you rely on it. You can open, view, search, edit and save policies. You can also make rules from programs, DLLs, installers, scripts and Store apps. Before each save, the site shows what changed and refuses to save a policy that could lock people out. Windows 11 Pro has accepted policies saved by the site, tested in Audit only and not yet in Enabled.
 
 ## Using it
 
