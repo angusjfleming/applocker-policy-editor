@@ -222,7 +222,8 @@ export function App() {
         {file && (
           <span className="file-name">
             {file.name}
-            {unsaved && ' (unsaved changes)'}
+            {/* Always takes up its space, so the toolbar never moves while someone is clicking it. */}
+            <span className={unsaved ? 'unsaved' : 'unsaved hidden'}>(unsaved changes)</span>
           </span>
         )}
         <div className="toolbar" role="toolbar" aria-label="Policy">

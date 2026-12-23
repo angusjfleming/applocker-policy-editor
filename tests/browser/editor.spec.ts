@@ -150,6 +150,21 @@ test('a new policy starts with default rules, which one click removes', async ({
   await expect(page.locator('tbody tr')).toHaveCount(3);
 });
 
+test('a click still lands when it also finishes an edit', async ({ page }) => {
+  // Leaving a box saves it. If that moved the toolbar, the click would miss its button.
+  await open(page, SAMPLE);
+  const height = () => page.locator('header').evaluate((header) => header.getBoundingClientRect().height);
+  for (let width = 700; width <= 1400; width += 20) {
+    await page.setViewportSize({ width, height: 720 });
+    const before = await height();
+    await page.getByLabel('Audit only').check({ force: true });
+    await expect(page.getByText('(unsaved changes)')).toBeVisible();
+    expect(await height(), `at ${width} pixels wide`).toBe(before);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('(unsaved changes)')).toBeHidden();
+  }
+});
+
 test('D7, D8 and D9: warnings, search and filters', async ({ page }) => {
   await open(page, REVIEW);
   await page.getByText('3 pairs of rules to check').click();

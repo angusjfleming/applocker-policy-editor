@@ -319,8 +319,18 @@ header :focus-visible {
 }
 
 .file-name {
+  line-height: 1.2;
   color: #c3ccd9;
   overflow-wrap: anywhere;
+}
+
+.unsaved {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.unsaved.hidden {
+  visibility: hidden;
 }
 
 .toolbar {
