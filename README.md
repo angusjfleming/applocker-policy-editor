@@ -2,12 +2,12 @@
 
 A website for viewing and editing Windows AppLocker policies without touching XML. Open a policy file, change it, and save it. Files stay on your PC: the page blocks itself from sending anything.
 
-**Status:** early build. You can open, view, search, edit and save policies. Creating rules from apps, and reviewing changes before saving, come next. No policy saved by the site has been tested on real Windows yet.
+**Status:** early build. You can open, view, search, edit and save policies. Creating rules from apps, and reviewing changes before saving, come next. Windows 11 Pro has accepted policies saved by the site, tested in Audit only and not yet in Enabled.
 
 ## Using it
 
 1. In Windows, open PowerShell as an administrator and run `Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"`.
-2. Open that file in the site, make your changes and save.
+2. Open that file in the site, make your changes and save. Your original file is kept, because the changes are saved as a new file.
 3. Test the result on a PC or virtual machine you can afford to lock yourself out of, in Audit only mode first.
 
 ## Layout

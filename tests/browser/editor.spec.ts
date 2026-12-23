@@ -27,13 +27,13 @@ async function saved(page: Page): Promise<string> {
 
 const details = (page: Page) => page.getByRole('region', { name: 'Rule details' });
 
-test('opens a policy, shows its rules and saves it unchanged', async ({ page }) => {
+test('opens a policy, shows its rules and saves a copy', async ({ page }) => {
   await open(page, SAMPLE);
   await expect(page.getByRole('heading', { name: 'Programs' })).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(3);
   await expect(page.getByText("1 item here isn't recognised")).toBeVisible();
   expect(await saved(page)).toContain('FutureRuleType');
-  await expect(page.getByText('Downloaded sample-policy.xml')).toBeVisible();
+  await expect(page.getByText('Downloaded sample-policy-edited.xml')).toBeVisible();
 });
 
 test('B4: a bad file is explained and leaves the open policy alone', async ({ page }) => {
@@ -341,21 +341,47 @@ test('leaving with unsaved changes asks first', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Discard unsaved changes?');
 });
 
-test('saves back to the same file where the browser allows it', async ({ page }) => {
+test('an opened policy is saved as a new file, and only that file is saved over', async ({ page }) => {
   await page.evaluate((xml) => {
-    const written: string[] = [];
-    const handle = {
-      name: 'mine.xml',
-      getFile: async () => new File([xml], 'mine.xml'),
-      createWritable: async () => ({ write: async (text: string) => void written.push(text), close: async () => {} }),
-    };
-    Object.assign(window, { showOpenFilePicker: async () => [handle], written });
+    const written: string[][] = [];
+    const suggested: string[] = [];
+    const handle = (name: string) => ({
+      name,
+      getFile: async () => new File([xml], name),
+      createWritable: async () => ({ write: async (text: string) => void written.push([name, text]), close: async () => {} }),
+    });
+    Object.assign(window, {
+      showOpenFilePicker: async () => [handle('mine.xml')],
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) => {
+        suggested.push(suggestedName);
+        return handle(suggestedName);
+      },
+      written,
+      suggested,
+    });
   }, readFileSync(SAMPLE, 'utf8'));
   await page.getByRole('button', { name: /^Open/ }).click();
   await page.getByLabel('Audit only').check({ force: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved mine.xml.')).toBeVisible();
-  const written = await page.evaluate(() => (window as unknown as { written: string[] }).written);
-  expect(written).toHaveLength(1);
-  expect(written[0]).toContain('Type="Exe" EnforcementMode="AuditOnly"');
+  await expect(page.getByText('Saved mine-edited.xml.')).toBeVisible();
+  await page.getByLabel('Enabled').check({ force: true });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('(unsaved changes)')).toBeHidden();
+
+  const { written, suggested } = await page.evaluate(() => {
+    const { written, suggested } = window as unknown as { written: string[][]; suggested: string[] };
+    return { written, suggested };
+  });
+  expect(suggested).toEqual(['mine-edited.xml']);
+  expect(written.map(([name]) => name)).toEqual(['mine-edited.xml', 'mine-edited.xml']);
+  expect(written[0]![1]).toContain('Type="Exe" EnforcementMode="AuditOnly"');
+});
+
+test('a downloaded copy has a different name from the opened file', async ({ page }) => {
+  for (const [opened, copy] of [['policy.xml', 'policy-edited.xml'], ['policy-edited.xml', 'policy-edited-2.xml']]) {
+    await open(page, { name: opened!, mimeType: 'text/xml', buffer: readFileSync(SAMPLE) });
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await download).suggestedFilename()).toBe(copy);
+  }
 });

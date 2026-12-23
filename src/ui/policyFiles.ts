@@ -16,8 +16,6 @@ interface PickerWindow {
 export interface OpenedPolicy {
   policy: PolicyDocument;
   name: string;
-  /** Present when the browser can save back to the same file. */
-  handle: FileHandle | null;
 }
 
 const pickers = window as PickerWindow;
@@ -28,7 +26,7 @@ export async function pickPolicy(): Promise<OpenedPolicy | null> {
   if (pickers.showOpenFilePicker) {
     const handles = await unlessCancelled(pickers.showOpenFilePicker({ types }));
     const handle = handles?.[0];
-    return handle ? readPolicy(await handle.getFile(), handle) : null;
+    return handle ? readPolicy(await handle.getFile()) : null;
   }
 
   const file = await new Promise<File | null>((resolve) => {
@@ -39,20 +37,28 @@ export async function pickPolicy(): Promise<OpenedPolicy | null> {
     input.addEventListener('cancel', () => resolve(null));
     input.click();
   });
-  return file ? readPolicy(file, null) : null;
+  return file ? readPolicy(file) : null;
 }
 
-export async function readPolicy(file: File, handle: FileHandle | null): Promise<OpenedPolicy> {
+export async function readPolicy(file: File): Promise<OpenedPolicy> {
   const xml = decodePolicy(new Uint8Array(await file.arrayBuffer()));
-  return { policy: PolicyDocument.parse(xml), name: file.name, handle };
+  return { policy: PolicyDocument.parse(xml), name: file.name };
+}
+
+/** A name for the edited copy of an opened policy, so that the original is left alone. */
+export function nameForCopy(original: string): string {
+  const base = original.replace(/\.[^.]*$/, '');
+  const earlier = /^(.*-edited)(?:-(\d+))?$/.exec(base);
+  return earlier ? `${earlier[1]}-${Number(earlier[2] ?? 1) + 1}.xml` : `${base}-edited.xml`;
 }
 
 export interface SavedPolicy {
   name: string;
+  /** Present when the browser can save to the same file again. */
   handle: FileHandle | null;
 }
 
-/** Saves to the open file, asks where to save, or downloads a copy. Returns null if the person cancels. */
+/** Saves to the file saved earlier, asks where to save, or downloads a copy. Returns null if the person cancels. */
 export async function savePolicy(xml: string, name: string, handle: FileHandle | null): Promise<SavedPolicy | null> {
   let target = handle;
   if (!target && pickers.showSaveFilePicker) {

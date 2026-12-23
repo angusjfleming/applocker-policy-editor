@@ -68,7 +68,7 @@ Testing happens in gates. Each gate must pass before the next one starts.
 | ID | Pri | Test | Pass criterion |
 |---|---|---|---|
 | B2 | MUST | Import an XML policy exported from the built-in Local Security Policy editor. | Every rule collection is listed. Per-collection rule counts match the file exactly. |
-| B3 | MUST | Round-trip with no edits: import, then export. | Canonical XML comparison shows no differences. Rule IDs, names, and conditions are unchanged. Whitespace and attribute order are ignored. |
+| B3 | MUST | Round-trip with no edits: import, then export. | Canonical XML comparison shows no differences, except that any of the five rule types missing from the file is added as an empty, Not configured collection. Rule IDs, names, and conditions are unchanged. Whitespace and attribute order are ignored. |
 | B4 | MUST | Import a malformed file, a wrong root element, and an unknown schema version, one at a time. | Each gets a specific error message. The existing policy is unchanged. No partial load. |
 | B5 | SHOULD | Import a file containing elements the app does not understand. | Unknown elements are preserved on export, or a warning lists them. They are never silently dropped. |
 | B6 | SHOULD | Import an empty policy (no rule collections). | Loads without error. Export produces a valid empty policy. |
@@ -188,7 +188,7 @@ These tests were approved for the Windows app and still apply to it. **Every Saf
 | A5 | MUST | Install the MSI on a clean Windows 11 24H2 VM, then launch the app from the Start menu. | Install completes with no errors. The app starts from the Start menu shortcut. |
 | B1 | MUST | Import the effective local policy (`Get-AppLockerPolicy -Effective -Xml`). | Every rule collection is listed. Per-collection rule counts match the cmdlet output exactly. |
 | E2 | MUST | Set a collection to Enabled, or leave a collection that contains rules as Not configured, when no allow rule covers the current user's identity. | Apply is blocked, or the user must type a confirmation phrase. |
-| E4 | MUST | Apply a change, then restore the backup. | Backup is saved with a timestamp before every apply. After restore, the effective policy matches the pre-apply policy under canonical XML comparison. |
+| E4 | MUST | Apply a change, then restore the backup. | Backup is saved with a timestamp before every apply. After restore, the effective policy matches the pre-apply policy under canonical XML comparison, ignoring empty, Not configured collections. Windows has also dropped the rules that the restore removed: the files in `C:\Windows\System32\AppLocker` no longer hold them, and new events show they are no longer applied. This is checked for every rule type, including when the backup has no rules. |
 | E7 | MUST | Apply changes and inspect services and security settings before and after. | The app never stops or disables the Application Identity service (AppIDSvc). It changes nothing outside AppLocker policy. |
 | E8 | MUST | Attempt apply as a standard user. | Elevation is requested, or a clear message explains the requirement. No partial write occurs. |
 | E9 | MUST | Kill the app during an apply, using fault injection. | On next launch, the app detects the incomplete apply and offers to restore the backup. |

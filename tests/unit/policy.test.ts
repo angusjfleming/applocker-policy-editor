@@ -45,8 +45,17 @@ describe('opening and saving', () => {
   it('B3: a round trip with no edits changes nothing', () => {
     const xml = fixture('sample-policy.xml');
     const once = PolicyDocument.parse(xml).toXml();
-    expect(canonical(once)).toEqual(canonical(xml));
+    // The file has only Exe and Msi, so the types it leaves out are added as empty.
+    const added = ['Script', 'Appx', 'Dll'].map((t) => `<RuleCollection Type="${t}" EnforcementMode="NotConfigured" />`);
+    expect(canonical(once)).toEqual(canonical(xml.replace('</AppLockerPolicy>', `${added.join('')}</AppLockerPolicy>`)));
     expect(PolicyDocument.parse(once).toXml()).toBe(once);
+  });
+
+  it('B6: an empty policy is saved with every rule type, so Windows drops its old rules', () => {
+    const saved = PolicyDocument.parse(PolicyDocument.parse('<AppLockerPolicy Version="1" />').toXml());
+    expect(saved.collections.map((c) => [c.type, c.mode, c.rules.length])).toEqual(
+      KNOWN_TYPES.map((type) => [type, 'NotConfigured', 0]),
+    );
   });
 
   it('B4: bad files are refused with specific messages', () => {

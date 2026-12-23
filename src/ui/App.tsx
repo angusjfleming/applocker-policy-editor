@@ -9,7 +9,7 @@ import { findLockoutRisks } from '../policy/review';
 import { CommandsDialog } from './CommandsDialog';
 import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
-import { type OpenedPolicy, pickPolicy, readPolicy, savePolicy } from './policyFiles';
+import { nameForCopy, type OpenedPolicy, pickPolicy, readPolicy, type SavedPolicy, savePolicy } from './policyFiles';
 import { type Confirm, RuleDetails } from './RuleDetails';
 import { type Theme, useTheme } from './theme';
 import { TypePage } from './TypePage';
@@ -17,7 +17,10 @@ import { TypePage } from './TypePage';
 interface OpenFile {
   editor: PolicyEditor;
   name: string;
-  handle: OpenedPolicy['handle'];
+  /** The name to offer when saving. It differs from the name of a file that was opened. */
+  saveAs: string;
+  /** The file this policy was last saved to. An opened file is never saved over without asking. */
+  handle: SavedPolicy['handle'];
   /** The default rules a new policy began with, until the person keeps or removes them. */
   startingRules: Rule[];
 }
@@ -69,8 +72,8 @@ export function App() {
     }
   }, []);
 
-  const show = useCallback((opened: OpenedPolicy, startingRules: Rule[] = []) => {
-    setFile({ editor: new PolicyEditor(opened.policy), name: opened.name, handle: opened.handle, startingRules });
+  const show = useCallback((opened: OpenedPolicy, saveAs = nameForCopy(opened.name), startingRules: Rule[] = []) => {
+    setFile({ editor: new PolicyEditor(opened.policy), name: opened.name, saveAs, handle: null, startingRules });
     setSelected(null);
     const first = opened.policy.collections.find((c) => c.rules.length > 0);
     setType(first?.type ?? 'Exe');
@@ -102,7 +105,7 @@ export function App() {
   const openDropped = useCallback(
     (dropped: File) =>
       attempt("That file couldn't be opened.", async () => {
-        const opened = await readPolicy(dropped, null);
+        const opened = await readPolicy(dropped);
         if (await mayDiscard()) show(opened);
       }),
     [attempt, mayDiscard, show],
@@ -110,7 +113,8 @@ export function App() {
 
   const startNew = () => {
     const policy = createStartingPolicy();
-    show({ policy, name: 'applocker-policy.xml', handle: null }, allRules(policy));
+    const name = 'applocker-policy.xml';
+    show({ policy, name }, name, allRules(policy));
   };
 
   const save = useCallback(
@@ -126,10 +130,10 @@ export function App() {
           return;
         }
 
-        const saved = await savePolicy(file.editor.policy.toXml(), file.name, asNew ? null : file.handle);
+        const saved = await savePolicy(file.editor.policy.toXml(), file.saveAs, asNew ? null : file.handle);
         if (saved) {
           file.editor.markSaved();
-          setFile({ ...file, ...saved });
+          setFile({ ...file, ...saved, saveAs: saved.name });
           setMessage({
             text: saved.handle ? `Saved ${saved.name}.` : `Downloaded ${saved.name} to your downloads folder.`,
             isProblem: false,

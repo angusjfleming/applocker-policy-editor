@@ -135,8 +135,18 @@ export class PolicyDocument {
     return this.collections.find((c) => c.type.toLowerCase() === type.toLowerCase()) ?? null;
   }
 
+  /**
+   * Always lists every known type. In testing, Windows 11 kept using a type's old rules after
+   * a policy that left the type out was applied, but dropped them for an empty collection.
+   */
   toXml(): string {
-    const lines = Array.from(this.document.childNodes)
+    const document = this.document.cloneNode(true) as Document;
+    for (const type of KNOWN_TYPES) {
+      if (!this.findCollection(type)) {
+        document.documentElement.append(createCollection(document, type, 'NotConfigured'));
+      }
+    }
+    const lines = Array.from(document.childNodes)
       .filter((node) => node.nodeType !== Node.PROCESSING_INSTRUCTION_NODE || node.nodeName !== 'xml')
       .map((node) => writeNode(node, ''));
     return `<?xml version="1.0" encoding="utf-8"?>\n${lines.join('\n')}\n`;
