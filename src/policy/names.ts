@@ -37,6 +37,11 @@ export function explainMode(mode: string, type: string, ruleCount: number): stri
     return `Nothing is blocked. Windows records which ${files} the rules would have blocked.`;
   }
   if (mode === 'Enabled') {
+    if (type === 'Script') {
+      // Windows records PowerShell scripts as blocked all the same:
+      // https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/script-rules-in-applocker
+      return 'Windows blocks scripts that no rule allows. PowerShell scripts (.ps1) are only partly blocked: they still run, but in Constrained Language Mode.';
+    }
     return `Windows blocks ${files} that no rule allows.`;
   }
   return ruleCount > 0

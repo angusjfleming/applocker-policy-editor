@@ -33,7 +33,6 @@ async function saved(page: Page): Promise<string> {
 const details = (page: Page) => page.getByRole('region', { name: 'Rule details' });
 
 test('opens a policy, shows its rules and saves a copy', async ({ page }) => {
-  await expect(page.getByText('This is a preview.')).toBeVisible();
   await open(page, SAMPLE);
   await expect(page.getByRole('heading', { name: 'Programs' })).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(3);
@@ -406,4 +405,18 @@ test('DLL rules warn about the event log only while they are in use', async ({ p
   const problems = await page.evaluate(async () =>
     (await (window as unknown as { axe: typeof axe }).axe.run()).violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`));
   expect(problems).toEqual([]);
+});
+
+test('scripts and installers explain what Enabled does to PowerShell and administrators', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  const note = page.getByText(/^Administrators' own (scripts|installers) need to be run as administrator$/);
+  await expect(note).toHaveCount(0);
+  await page.getByRole('button', { name: /^Installers/ }).click();
+  await expect(note).toBeVisible();
+  await page.getByRole('button', { name: /^Scripts/ }).click();
+  await expect(note).toBeVisible();
+  await page.getByLabel('Enabled').check({ force: true });
+  await expect(page.getByText('they still run, but in Constrained Language Mode')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove default rules' }).click();
+  await expect(note).toHaveCount(0);
 });

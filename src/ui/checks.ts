@@ -1,4 +1,5 @@
 import type { PublisherCondition } from '../policy/conditions';
+import { ADMINISTRATORS } from '../policy/defaults';
 import { compareVersions, isValidVersion, parseVersion } from '../policy/coverage';
 import { isUserWritable } from '../policy/paths';
 import type { FieldProblem } from './Field';
@@ -13,8 +14,6 @@ export function checkVersions(condition: PublisherCondition): FieldProblem | nul
     ? { message: 'The lowest version is higher than the highest version, so nothing would match.' }
     : null;
 }
-
-const ADMINISTRATORS = 'S-1-5-32-544';
 
 /** Allowing a folder people can write to lets them run anything they put there. Administrators could anyway. */
 export function isRiskyAllow(action: string, sid: string, path: string): boolean {

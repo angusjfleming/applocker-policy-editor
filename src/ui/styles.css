@@ -821,14 +821,6 @@ section.details {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  /* Keeps the preview note to its own height. */
-  grid-template-rows: auto 1fr;
-}
-
-.preview {
-  grid-column: 1 / -1;
-  padding: 0.75rem 1.25rem;
-  background: var(--note);
 }
 
 .drop-zone {
