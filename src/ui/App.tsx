@@ -15,6 +15,7 @@ import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
 import { LogPage } from './LogPage';
 import { nameForCopy, type OpenedLog, type OpenedPolicy, pickEventLog, pickPolicy, readPolicy, type SavedPolicy, savePolicy } from './policyFiles';
+import { ReviewDialog } from './ReviewDialog';
 import { type Confirm, RuleDetails } from './RuleDetails';
 import { type Theme, useTheme } from './theme';
 import { TypePage } from './TypePage';
@@ -47,6 +48,8 @@ export function App() {
   const [log, setLog] = useState<OpenedLog | null>(null);
   const [memberships, setMemberships] = useState<Memberships>(new Map());
   const [isShowingLog, setShowingLog] = useState(false);
+  /** Set while the review is open. `asNew` is true when the person chose Save as. */
+  const [review, setReview] = useState<{ asNew: boolean } | null>(null);
   const isAsking = useRef(false);
   const [theme, setTheme] = useTheme();
 
@@ -82,8 +85,9 @@ export function App() {
     }
   }, []);
 
-  const show = useCallback((opened: OpenedPolicy, saveAs = nameForCopy(opened.name), startingRules: Rule[] = []) => {
-    setFile({ editor: new PolicyEditor(opened.policy), name: opened.name, saveAs, handle: null, startingRules });
+  const show = useCallback((opened: OpenedPolicy, saveAs = nameForCopy(opened.name), startingRules?: Rule[]) => {
+    const editor = new PolicyEditor(opened.policy, startingRules !== undefined);
+    setFile({ editor, name: opened.name, saveAs, handle: null, startingRules: startingRules ?? [] });
     setSelected(null);
     setShowingLog(false);
     const first = opened.policy.collections.find((c) => c.rules.length > 0);
@@ -139,19 +143,26 @@ export function App() {
     show({ policy, name }, name, allRules(policy));
   };
 
+  const startReview = useCallback((asNew: boolean) => {
+    // A box still being typed in only counts once it is left, so leave it first.
+    const focused = document.activeElement as HTMLElement | null;
+    flushSync(() => focused?.blur());
+    if (isAsking.current) return;
+    if (document.querySelector('.details [aria-invalid="true"]')) {
+      setMessage({ text: "The policy hasn't been saved. Fix the highlighted box first.", isProblem: true });
+      return;
+    }
+    // Closing the review puts the keyboard back where it was.
+    focused?.focus();
+    setMessage(null);
+    setReview({ asNew });
+  }, []);
+
   const save = useCallback(
     (asNew: boolean) =>
       attempt("The policy couldn't be saved.", async () => {
+        setReview(null);
         if (!file) return;
-
-        // A box still being typed in only counts once it is left, so leave it first.
-        flushSync(() => (document.activeElement as HTMLElement | null)?.blur());
-        if (isAsking.current) return;
-        if (document.querySelector('.details [aria-invalid="true"]')) {
-          setMessage({ text: "The policy hasn't been saved. Fix the highlighted box first.", isProblem: true });
-          return;
-        }
-
         const saved = await savePolicy(file.editor.policy.toXml(), file.saveAs, asNew ? null : file.handle);
         if (saved) {
           file.editor.markSaved();
@@ -172,7 +183,7 @@ export function App() {
       const isTyping = (event.target as HTMLElement).matches('input[type="text"], input[type="search"], textarea');
       const actions: Record<string, (() => void) | undefined> = {
         o: () => void open(),
-        s: file ? () => void save(event.shiftKey) : undefined,
+        s: file ? () => startReview(event.shiftKey) : undefined,
         // Text boxes have their own undo.
         z: isTyping ? undefined : () => (event.shiftKey ? editor?.redo() : editor?.undo()),
         y: isTyping ? undefined : () => editor?.redo(),
@@ -185,7 +196,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, save, file, editor]);
+  }, [open, startReview, file, editor]);
 
   useEffect(() => {
     if (!unsaved) return;
@@ -265,7 +276,7 @@ export function App() {
                 <FolderOpen size={16} aria-hidden />
                 Open
               </button>
-              <button type="button" onClick={() => void save(true)}>
+              <button type="button" onClick={() => startReview(true)}>
                 <SaveAll size={16} aria-hidden />
                 Save as
               </button>
@@ -305,7 +316,7 @@ export function App() {
             <option value="dark">Dark</option>
           </select>
           {file && (
-            <button type="button" className="primary" onClick={() => void save(false)}>
+            <button type="button" className="primary" onClick={() => startReview(false)}>
               <Save size={16} aria-hidden />
               Save
             </button>
@@ -485,6 +496,15 @@ export function App() {
               isProblem: false,
             });
           }}
+        />
+      )}
+
+      {editor && review && (
+        <ReviewDialog
+          editor={editor}
+          risks={risks}
+          onSave={() => void save(review.asNew)}
+          onCancel={() => setReview(null)}
         />
       )}
 

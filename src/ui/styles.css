@@ -608,7 +608,7 @@ tbody tr {
   cursor: pointer;
 }
 
-tbody tr:hover {
+tbody tr:hover:not(.review-fields *) {
   background: var(--hover);
 }
 
@@ -1075,6 +1075,77 @@ dialog.wide .choices {
 .drafts {
   max-height: 14rem;
   overflow: auto;
+}
+
+/* Review changes */
+
+.review-summary {
+  margin-bottom: 1rem;
+  font-size: 1rem;
+}
+
+.review-summary:focus {
+  outline: none;
+}
+
+.review-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+
+.review-fixes button.primary {
+  margin-top: 0;
+}
+
+.review-type {
+  margin-top: 1.5rem;
+}
+
+.review-type h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.review-type h4 {
+  margin: 0.9rem 0 0.2rem;
+  font-size: 0.875rem;
+}
+
+.review-type ul {
+  list-style: none;
+}
+
+.review-type li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.review-fields {
+  width: 100%;
+  margin-top: 0.3rem;
+  table-layout: fixed;
+}
+
+.review-fields th,
+.review-fields td {
+  padding: 0.2rem 0.75rem 0.2rem 0;
+  border: 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.review-fields th {
+  color: var(--quiet);
+  font-weight: normal;
+}
+
+.review-note {
+  margin-top: 1.5rem;
 }
 
 dialog::backdrop {

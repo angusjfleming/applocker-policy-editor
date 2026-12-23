@@ -19,9 +19,14 @@ async function open(page: Page, file: Parameters<FileChooser['setFiles']>[0]) {
   await (await chooser).setFiles(file);
 }
 
+async function save(page: Page) {
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save policy' }).click();
+}
+
 async function saved(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save(page);
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -76,6 +81,7 @@ test('text still being typed is included when saving', async ({ page }) => {
   await details(page).getByLabel('Name', { exact: true }).fill('Half typed');
   const download = page.waitForEvent('download');
   await page.keyboard.press('Control+s');
+  await page.getByRole('button', { name: 'Save policy' }).click();
   expect(readFileSync(await (await download).path(), 'utf8')).toContain('Name="Half typed"');
 });
 
@@ -362,10 +368,10 @@ test('an opened policy is saved as a new file, and only that file is saved over'
   }, readFileSync(SAMPLE, 'utf8'));
   await page.getByRole('button', { name: /^Open/ }).click();
   await page.getByLabel('Audit only').check({ force: true });
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save(page);
   await expect(page.getByText('Saved mine-edited.xml.')).toBeVisible();
   await page.getByLabel('Enabled').check({ force: true });
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save(page);
   await expect(page.getByText('(unsaved changes)')).toBeHidden();
 
   const { written, suggested } = await page.evaluate(() => {
@@ -381,7 +387,7 @@ test('a downloaded copy has a different name from the opened file', async ({ pag
   for (const [opened, copy] of [['policy.xml', 'policy-edited.xml'], ['policy-edited.xml', 'policy-edited-2.xml']]) {
     await open(page, { name: opened!, mimeType: 'text/xml', buffer: readFileSync(SAMPLE) });
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await save(page);
     expect((await download).suggestedFilename()).toBe(copy);
   }
 });

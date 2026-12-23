@@ -30,6 +30,20 @@ export function modeName(mode: string): string {
   }
 }
 
+/** What Windows does with a rule type in this mode. */
+export function explainMode(mode: string, type: string, ruleCount: number): string {
+  const files = typePlural(type);
+  if (mode === 'AuditOnly') {
+    return `Nothing is blocked. Windows records which ${files} the rules would have blocked.`;
+  }
+  if (mode === 'Enabled') {
+    return `Windows blocks ${files} that no rule allows.`;
+  }
+  return ruleCount > 0
+    ? `Despite the name, Windows still enforces these rules, unless another policy says otherwise. Choose Audit only or Enabled to be clear.`
+    : `There are no rules, so Windows doesn't restrict ${files} here.`;
+}
+
 export function ruleName(rule: Rule): string {
   return rule.name.trim() || '(No name)';
 }

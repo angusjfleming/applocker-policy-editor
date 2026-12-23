@@ -9,6 +9,8 @@ import type { PolicyDocument, Rule } from './policy';
 export interface LockoutRisk {
   type: string;
   message: string;
+  /** The rule type whose enforcement causes this. It differs from `type` when program rules block Store apps. */
+  enforcedBy: string;
 }
 
 /** A pair of rules worth checking. */
@@ -34,6 +36,7 @@ export function findLockoutRisks(policy: PolicyDocument): LockoutRisk[] {
         .filter((rule) => rule.required)
         .map((rule) => ({
           type: collection.type,
+          enforcedBy: collection.type,
           message: `Missing default rule: “${rule.name}”. Without it, things that Windows and people's apps need could be blocked.`,
         })),
     );
@@ -43,6 +46,7 @@ export function findLockoutRisks(policy: PolicyDocument): LockoutRisk[] {
   if (programs?.isEnforced && programs.rules.length > 0 && !storeAppsAllowed && !risks.some((r) => r.type === 'Appx')) {
     risks.push({
       type: 'Appx',
+      enforcedBy: 'Exe',
       message:
         'Every Store app would be blocked, because program rules are enforced and no rule allows Store apps.',
     });
