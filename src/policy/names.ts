@@ -74,7 +74,9 @@ function describePublisher(p: PublisherCondition): string {
 }
 
 /** "O=VENDOR X LTD, L=LONDON, C=GB" becomes "VENDOR X LTD". */
-function organisationName(publisher: string): string {
-  const match = /(?:^|,)\s*O=(?:"([^"]+)"|([^,]+))/i.exec(publisher);
-  return (match?.[1] ?? match?.[2] ?? publisher).trim();
+export function organisationName(publisher: string): string {
+  // Names can contain commas, as in "O=ANTHROPIC, PBC, L=SAN FRANCISCO", so stop only at the next label.
+  const match = /(?:^|,)\s*O=(?:"([^"]+)"|(.+?)(?=,\s*[A-Z.\d]+=|$))/i.exec(publisher);
+  const commonName = /^CN=(.+?)(?=,\s*[A-Z.\d]+=|$)/i.exec(publisher);
+  return (match?.[1] ?? match?.[2] ?? commonName?.[1] ?? publisher).trim();
 }

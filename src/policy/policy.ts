@@ -143,7 +143,8 @@ export class PolicyDocument {
     const document = this.document.cloneNode(true) as Document;
     for (const type of KNOWN_TYPES) {
       if (!this.findCollection(type)) {
-        document.documentElement.append(createCollection(document, type, 'NotConfigured'));
+        const extensions = children(document.documentElement, 'PolicyExtensions')[0] ?? null;
+        document.documentElement.insertBefore(createCollection(document, type, 'NotConfigured'), extensions);
       }
     }
     const lines = Array.from(document.childNodes)

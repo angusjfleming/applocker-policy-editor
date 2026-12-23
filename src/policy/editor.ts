@@ -1,6 +1,7 @@
 import { type Condition, children, conditionKey, createElement, readCondition, writeCondition } from './conditions';
 import { createDefaultRule, missingDefaults } from './defaults';
 import { ruleName, typeTitle } from './names';
+import { createRule, type NewRule } from './newRule';
 import { type Action, createCollection, type Mode, type PolicyDocument, type Rule, ruleFor } from './policy';
 
 /** Changes to make to a rule. Anything left out stays as it is. */
@@ -75,7 +76,7 @@ export class PolicyEditor {
       this.perform({ description, steps: [setAttribute(collection.element, 'EnforcementMode', mode)] });
     } else {
       const element = createCollection(this.policy.document, type, mode);
-      this.perform({ description, steps: [insert(this.policy.root, null, element)] });
+      this.perform({ description, steps: [this.insertCollection(element)] });
     }
   }
 
@@ -120,10 +121,41 @@ export class PolicyEditor {
     this.perform({
       description: `Add default rules to ${typeTitle(type)}`,
       steps: [
-        ...(collection ? [] : [insert(this.policy.root, null, element)]),
-        ...rules.map((rule) => insert(element, null, rule)),
+        ...(collection ? [] : [this.insertCollection(element)]),
+        ...rules.map((rule) => insertRule(element, rule)),
       ],
     });
+  }
+
+  /**
+   * Adds rules as one undoable change and returns them. A rule type that had no rules and no mode
+   * is set to Audit only, because Windows would otherwise start blocking everything else of that type.
+   */
+  addRules(rules: NewRule[]): { rules: Rule[]; nowAudited: string[] } {
+    const steps: Step[] = [];
+    const nowAudited: string[] = [];
+    const added: Element[] = [];
+    for (const type of new Set(rules.map((rule) => rule.type))) {
+      const collection = this.policy.findCollection(type);
+      const element = collection?.element ?? createCollection(this.policy.document, type, 'NotConfigured');
+      if (!collection) {
+        steps.push(this.insertCollection(element));
+      }
+      if (!collection || (collection.mode === 'NotConfigured' && collection.rules.length === 0)) {
+        steps.push(setAttribute(element, 'EnforcementMode', 'AuditOnly'));
+        nowAudited.push(type);
+      }
+      for (const rule of rules.filter((r) => r.type === type)) {
+        const node = createRule(this.policy.document, rule);
+        added.push(node);
+        steps.push(insertRule(element, node));
+      }
+    }
+    if (steps.length > 0) {
+      const description = rules.length === 1 ? `Add “${rules[0]!.name}”` : `Add ${rules.length} rules`;
+      this.perform({ description, steps });
+    }
+    return { rules: added.map(ruleFor), nowAudited };
   }
 
   undo(): void {
@@ -142,6 +174,10 @@ export class PolicyEditor {
       this.undoStack.push(edit);
       this.notify();
     }
+  }
+
+  private insertCollection(element: Element): Step {
+    return insert(this.policy.root, children(this.policy.root, 'PolicyExtensions')[0] ?? null, element);
   }
 
   private perform(edit: Edit): void {
@@ -163,6 +199,11 @@ function insert(parent: Element, before: Node | null, node: Element): Step {
     apply: () => void parent.insertBefore(node, before),
     reverse: () => node.remove(),
   };
+}
+
+/** AppLocker's schema puts a type's extra settings after all of its rules. */
+function insertRule(collection: Element, rule: Element): Step {
+  return insert(collection, children(collection, 'RuleCollectionExtensions')[0] ?? null, rule);
 }
 
 function remove(node: Element): Step {
