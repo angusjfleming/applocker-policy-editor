@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppLockerPolicy Version="1">
+  <RuleCollection Type="Exe" EnforcementMode="Enabled">
+    <FilePathRule Id="a9e18c21-ff8f-43cf-b9fc-600dbdd4f9c5" Name="(Default Rule) All files located in the Windows folder" Description="" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions>
+        <FilePathCondition Path="%WINDIR%\*" />
+      </Conditions>
+      <Exceptions />
+    </FilePathRule>
+    <FilePathRule Id="922816cf-3a0f-4e0c-b8a9-0e5b0b1b8b11" Name="(Default Rule) All files located in the Program Files folder" Description="" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions>
+        <FilePathCondition Path="%PROGRAMFILES%\*" />
+      </Conditions>
+      <Exceptions />
+    </FilePathRule>
+    <FilePublisherRule Id="6ad2e4e0-1111-4a1b-8f0e-2b1f3c4d5e6f" Name="Vendor X" Description="" UserOrGroupSid="S-1-5-21-1-2-3-1001" Action="Allow">
+      <Conditions>
+        <FilePublisherCondition PublisherName="O=VENDOR X LTD, L=LONDON, C=GB" ProductName="*" BinaryName="*">
+          <BinaryVersionRange LowSection="*" HighSection="*" />
+        </FilePublisherCondition>
+      </Conditions>
+      <Exceptions />
+    </FilePublisherRule>
+    <FutureRuleType Id="0b5e7c10-2222-4d3e-9a1b-3c4d5e6f7a8b" Name="Kept as-is" Action="Deny" />
+  </RuleCollection>
+  <RuleCollection Type="Msi" EnforcementMode="AuditOnly" />
+  <RuleCollection Type="Appx" EnforcementMode="Enabled">
+    <FilePublisherRule Id="a9e18c21-ff8f-43cf-b9fc-db40eed693ba" Name="(Default Rule) All signed packaged apps" Description="" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions>
+        <FilePublisherCondition PublisherName="*" ProductName="*" BinaryName="*">
+          <BinaryVersionRange LowSection="0.0.0.0" HighSection="*" />
+        </FilePublisherCondition>
+      </Conditions>
+      <Exceptions />
+    </FilePublisherRule>
+  </RuleCollection>
+</AppLockerPolicy>

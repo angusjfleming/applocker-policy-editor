@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft's schema for AppLocker policies, from "Policy XSD Schema" on
+     https://learn.microsoft.com/en-us/windows/client-management/mdm/applocker-csp
+     The extension elements, which this app never writes, are left loose here. -->
+<xs:schema attributeFormDefault="unqualified" elementFormDefault="qualified" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.0">
+  <xs:element name="AppLockerPolicy" type="PolicyType">
+    <xs:unique name="UniqueRuleCollectionTypeConstraint">
+      <xs:selector xpath="RuleCollection" />
+      <xs:field xpath="@Type" />
+    </xs:unique>
+    <xs:unique name="UniqueRuleIdConstraint">
+      <xs:selector xpath="RuleCollection/*" />
+      <xs:field xpath="@Id" />
+    </xs:unique>
+  </xs:element>
+  <xs:complexType name="PolicyType">
+    <xs:sequence>
+      <xs:element name="RuleCollection" type="RuleCollectionType" minOccurs="0" maxOccurs="unbounded" />
+      <xs:element name="PolicyExtensions" type="xs:anyType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+    <xs:attribute name="Version" type="xs:decimal" use="required" />
+  </xs:complexType>
+  <xs:complexType name="RuleCollectionType">
+    <xs:sequence>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="FilePublisherRule" type="FilePublisherRuleType" />
+        <xs:element name="FilePathRule" type="FilePathRuleType" />
+        <xs:element name="FileHashRule" type="FileHashRuleType" />
+      </xs:choice>
+      <xs:element name="RuleCollectionExtensions" type="xs:anyType" minOccurs="0" maxOccurs="1" />
+    </xs:sequence>
+    <xs:attribute name="Type" type="xs:string" use="required" />
+    <xs:attribute name="EnforcementMode" type="EnforcementModeType" use="optional" />
+  </xs:complexType>
+  <xs:simpleType name="EnforcementModeType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="NotConfigured" />
+      <xs:enumeration value="Enabled" />
+      <xs:enumeration value="AuditOnly" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="FilePublisherRuleType">
+    <xs:all>
+      <xs:element name="Conditions" type="FilePublisherRuleConditionsType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="Exceptions" type="RuleExceptionsType" minOccurs="0" maxOccurs="1" />
+    </xs:all>
+    <xs:attributeGroup ref="RuleAttributes" />
+  </xs:complexType>
+  <xs:complexType name="FilePathRuleType">
+    <xs:all>
+      <xs:element name="Conditions" type="FilePathRuleConditionsType" minOccurs="1" maxOccurs="1" />
+      <xs:element name="Exceptions" type="RuleExceptionsType" minOccurs="0" maxOccurs="1" />
+    </xs:all>
+    <xs:attributeGroup ref="RuleAttributes" />
+  </xs:complexType>
+  <xs:complexType name="FileHashRuleType">
+    <xs:all>
+      <xs:element name="Conditions" type="FileHashRuleConditionsType" minOccurs="1" maxOccurs="1" />
+    </xs:all>
+    <xs:attributeGroup ref="RuleAttributes" />
+  </xs:complexType>
+  <xs:complexType name="FilePublisherRuleConditionsType">
+    <xs:sequence>
+      <xs:element name="FilePublisherCondition" type="FilePublisherConditionType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="FilePathRuleConditionsType">
+    <xs:sequence>
+      <xs:element name="FilePathCondition" type="FilePathConditionType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="FileHashRuleConditionsType">
+    <xs:sequence>
+      <xs:element name="FileHashCondition" type="FileHashConditionType" minOccurs="1" maxOccurs="1" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="RuleExceptionsType">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="FilePublisherCondition" type="FilePublisherConditionType" />
+      <xs:element name="FilePathCondition" type="FilePathConditionType" />
+      <xs:element name="FileHashCondition" type="FileHashConditionType" />
+    </xs:choice>
+  </xs:complexType>
+  <xs:complexType name="FilePublisherConditionType">
+    <xs:all>
+      <xs:element name="BinaryVersionRange" type="FileVersionRangeType" minOccurs="1" maxOccurs="1" />
+    </xs:all>
+    <xs:attribute name="PublisherName" type="PublisherNameType" use="required" />
+    <xs:attribute name="ProductName" type="xs:string" use="required" />
+    <xs:attribute name="BinaryName" type="xs:string" use="required" />
+  </xs:complexType>
+  <xs:simpleType name="PublisherNameType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="FileVersionRangeType">
+    <xs:attribute name="LowSection" type="FileVersionType" use="required" />
+    <xs:attribute name="HighSection" type="FileVersionType" use="required" />
+  </xs:complexType>
+  <xs:simpleType name="FileVersionType">
+    <xs:union memberTypes="SpecificFileVersionType AnyFileVersionType" />
+  </xs:simpleType>
+  <xs:simpleType name="SpecificFileVersionType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="([0-9]{1,5}.){3}[0-9]{1,5}" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="AnyFileVersionType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="*" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="FilePathConditionType">
+    <xs:attribute name="Path" type="FilePathType" use="required" />
+  </xs:complexType>
+  <xs:simpleType name="FilePathType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="32767" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="FileHashConditionType">
+    <xs:sequence>
+      <xs:element name="FileHash" type="FileHashType" minOccurs="1" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="FileHashType">
+    <xs:attribute name="Type" type="HashType" use="required" />
+    <xs:attribute name="Data" type="HashDataType" use="required" />
+    <xs:attribute name="SourceFileName" type="xs:string" use="optional" />
+    <xs:attribute name="SourceFileLength" type="xs:integer" use="optional" />
+  </xs:complexType>
+  <xs:simpleType name="HashType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="SHA256" />
+      <xs:enumeration value="SHA256Flat" />
+      <xs:enumeration value="SHA1" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="HashDataType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="0x([0-9A-Fa-f]{64})" />
+      <xs:pattern value="0x([0-9A-Fa-f]{40})" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:attributeGroup name="RuleAttributes">
+    <xs:attribute name="Id" type="GuidType" use="required" />
+    <xs:attribute name="Name" type="RuleNameType" use="required" />
+    <xs:attribute name="Description" type="RuleDescriptionType" use="required" />
+    <xs:attribute name="UserOrGroupSid" type="SidType" use="required" />
+    <xs:attribute name="Action" type="RuleActionType" use="required" />
+  </xs:attributeGroup>
+  <xs:simpleType name="RuleNameType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="1024" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="RuleDescriptionType">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="1024" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="RuleActionType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Allow" />
+      <xs:enumeration value="Deny" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="GuidType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}" />
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="SidType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="7" />
+      <xs:pattern value="S-1(-[0-9a-fA-F]+)+" />
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

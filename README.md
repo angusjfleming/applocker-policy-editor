@@ -1,20 +1,35 @@
 # AppLocker Policy Editor
 
-A no-code, visual editor for Windows AppLocker policies. It imports the local policy, lets you build publisher, hash, and path rules from real files and packaged apps, previews changes, and applies them safely with backup and restore.
+A website for viewing and editing Windows AppLocker policies without touching XML. Open a policy file, change it, and save it. Files stay on your PC: the page blocks itself from sending anything.
 
-**Status:** Early build. The acceptance tests are in [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md) (approved). The policy model and safety checks are built and tested on Linux. The Windows UI, the AppLocker cmdlet integration, and the MSI are not built yet.
+**Status:** preview. Testing on a clean Windows virtual machine isn't finished, so try each policy on a test PC, in Audit only, before you rely on it. You can open, view, search, edit and save policies. You can also make rules from programs, DLLs, installers, scripts and Store apps. Before each save, the site shows what changed and refuses to save a policy that could lock people out. Windows 11 Pro has accepted policies saved by the site, tested in Audit only and not yet in Enabled.
+
+## Using it
+
+1. In Windows, open PowerShell as an administrator and run `Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"`.
+2. Open that file in the site, make your changes and save. Your original file is kept, because the changes are saved as a new file.
+3. Test the result on a PC or virtual machine you can afford to lock yourself out of, in Audit only mode first.
 
 ## Layout
 
-- `docs/TEST-PLAN.md`: acceptance tests and release gates.
-- `src/AppLockerEditor.Core/`: policy model (XML round-trip) and pre-apply safety checks. No external packages.
-- `tests/AppLockerEditor.Core.Tests/`: logic tests with a dependency-free runner.
-- `nuget.config`: package sources are cleared while the project has no package references.
+- `src/policy/`: reading, checking, editing and writing policies. No user interface.
+- `src/apps/`: reading programs, installers, scripts and app packages.
+- `src/ui/`: the screens.
+- `tests/unit/` and `tests/browser/`: tests, named after the entries in the test plan.
+- `docs/TEST-PLAN.md`: the approved acceptance tests.
 
-## Running the logic tests
+## Working on it
+
+Needs Node.js 22 or later.
 
 ```
-dotnet run --project tests/AppLockerEditor.Core.Tests
+npm ci
+npm run dev                 # run it locally
+npm test                    # logic tests
+npx playwright install chromium
+npm run test:browser        # browser tests
+npm run build               # the site, in dist/
+npm run build:single-file   # the whole site as one HTML file, in dist-single-file/
 ```
 
-Requires the .NET 8 SDK.
+Changes merged to `main` are tested and then published to GitHub Pages.
