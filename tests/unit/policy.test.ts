@@ -45,8 +45,8 @@ describe('opening and saving', () => {
   it('B3: a round trip with no edits changes nothing', () => {
     const xml = fixture('sample-policy.xml');
     const once = PolicyDocument.parse(xml).toXml();
-    // The file has only Exe and Msi, so the types it leaves out are added as empty.
-    const added = ['Script', 'Appx', 'Dll'].map((t) => `<RuleCollection Type="${t}" EnforcementMode="NotConfigured" />`);
+    // The file has only Exe, Msi and Appx, so the types it leaves out are added as empty.
+    const added = ['Script', 'Dll'].map((t) => `<RuleCollection Type="${t}" EnforcementMode="NotConfigured" />`);
     expect(canonical(once)).toEqual(canonical(xml.replace('</AppLockerPolicy>', `${added.join('')}</AppLockerPolicy>`)));
     expect(PolicyDocument.parse(once).toXml()).toBe(once);
   });
@@ -156,7 +156,7 @@ describe('lockout checks', () => {
       editor.addMissingDefaults('Exe');
       editor.setMode('Exe', mode);
       expect(findLockoutRisks(editor.policy)).toEqual([
-        { type: 'Appx', message: expect.stringContaining('Every Store app would be blocked') },
+        { type: 'Appx', enforcedBy: 'Exe', message: expect.stringContaining('Every Store app would be blocked') },
       ]);
       editor.addMissingDefaults('Appx');
       expect(findLockoutRisks(editor.policy)).toEqual([]);

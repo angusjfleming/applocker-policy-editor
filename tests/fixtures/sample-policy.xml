@@ -24,4 +24,14 @@
     <FutureRuleType Id="0b5e7c10-2222-4d3e-9a1b-3c4d5e6f7a8b" Name="Kept as-is" Action="Deny" />
   </RuleCollection>
   <RuleCollection Type="Msi" EnforcementMode="AuditOnly" />
+  <RuleCollection Type="Appx" EnforcementMode="Enabled">
+    <FilePublisherRule Id="a9e18c21-ff8f-43cf-b9fc-db40eed693ba" Name="(Default Rule) All signed packaged apps" Description="" UserOrGroupSid="S-1-1-0" Action="Allow">
+      <Conditions>
+        <FilePublisherCondition PublisherName="*" ProductName="*" BinaryName="*">
+          <BinaryVersionRange LowSection="0.0.0.0" HighSection="*" />
+        </FilePublisherCondition>
+      </Conditions>
+      <Exceptions />
+    </FilePublisherRule>
+  </RuleCollection>
 </AppLockerPolicy>

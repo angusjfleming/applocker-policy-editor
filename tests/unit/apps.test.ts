@@ -237,3 +237,10 @@ describe('making rules', () => {
     expect(organisationName('CN=58D26209-1D57')).toBe('58D26209-1D57');
   });
 });
+
+describe('listing files', () => {
+  it('sorts by name, with the files AppLocker checks first', () => {
+    const files = ['notes.txt', 'app10.exe', 'app2.exe', 'Setup.msi'].map((name) => new File([], name));
+    expect(listFiles(files).map((file) => file.path)).toEqual(['app2.exe', 'app10.exe', 'Setup.msi', 'notes.txt']);
+  });
+});

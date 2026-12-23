@@ -13,10 +13,14 @@ export type ReadResult = { app: AppFile } | { problem: string };
 
 let nextId = 1;
 
-/** Files AppLocker checks come first, so they aren't lost among documents and pictures. */
+/** Puts app2 before app10, as File Explorer does. */
+const byName = new Intl.Collator(undefined, { numeric: true });
+
+/** Sorted by name, with the files AppLocker checks first, so they aren't lost among documents and pictures. */
 export function listFiles(files: Iterable<File>): FoundFile[] {
   return Array.from(files, (file) => ({ id: nextId++, path: file.webkitRelativePath || file.name, file })).sort(
-    (a, b) => Number(typeForName(a.path) === null) - Number(typeForName(b.path) === null),
+    (a, b) =>
+      Number(typeForName(a.path) === null) - Number(typeForName(b.path) === null) || byName.compare(a.path, b.path),
   );
 }
 

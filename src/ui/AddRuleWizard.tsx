@@ -86,11 +86,8 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
   }, []);
 
   // Tells screen readers that the step changed, and puts the keyboard at its start.
-  const isFirstDraw = useRef(true);
-  useEffect(() => {
-    if (!isFirstDraw.current) stepRef.current?.focus();
-    isFirstDraw.current = false;
-  }, [step]);
+  // The first step needs it too, because browsers differ on where a new dialog's focus starts.
+  useEffect(() => stepRef.current?.focus(), [step]);
 
   const choices = source === 'files' ? files : storeApps;
   const apps = useMemo(

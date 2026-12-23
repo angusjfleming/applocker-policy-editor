@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { missingDefaults } from '../policy/defaults';
 import type { PolicyEditor } from '../policy/editor';
-import { modeName, typePlural, typeTitle } from '../policy/names';
+import { explainMode, modeName, typeTitle } from '../policy/names';
 import type { Mode, Rule } from '../policy/policy';
 import { findRuleNotes, type LockoutRisk } from '../policy/review';
 import { effectOf, TypeIcon } from './icons';
@@ -105,17 +105,4 @@ export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: Typ
       </div>
     </>
   );
-}
-
-function explainMode(mode: string, type: string, ruleCount: number): string {
-  const files = typePlural(type);
-  if (mode === 'AuditOnly') {
-    return `Nothing is blocked. Windows records which ${files} the rules would have blocked.`;
-  }
-  if (mode === 'Enabled') {
-    return `Windows blocks ${files} that no rule allows.`;
-  }
-  return ruleCount > 0
-    ? `Despite the name, Windows still enforces these rules, unless another policy says otherwise. Choose Audit only or Enabled to be clear.`
-    : `There are no rules, so Windows doesn't restrict ${files} here.`;
 }

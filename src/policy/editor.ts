@@ -1,3 +1,4 @@
+import { findChanges, type Snapshot, takeSnapshot, type TypeChanges } from './changes';
 import { type Condition, children, conditionKey, createElement, readCondition, writeCondition } from './conditions';
 import { createDefaultRule, missingDefaults } from './defaults';
 import { ruleName, typeTitle } from './names';
@@ -34,12 +35,19 @@ export class PolicyEditor {
   private readonly undoStack: Edit[] = [];
   private redoStack: Edit[] = [];
   private savedAt: Edit | undefined;
+  private saved: Snapshot;
   private readonly listeners = new Set<() => void>();
 
   /** Goes up on every change, so the screen knows when to redraw. */
   version = 0;
 
-  constructor(readonly policy: PolicyDocument) {}
+  /** Everything in a new policy counts as a change, because none of it has been saved. */
+  constructor(
+    readonly policy: PolicyDocument,
+    isNew = false,
+  ) {
+    this.saved = isNew ? new Map() : takeSnapshot(policy);
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -62,7 +70,13 @@ export class PolicyEditor {
 
   markSaved(): void {
     this.savedAt = this.undoStack.at(-1);
+    this.saved = takeSnapshot(this.policy);
     this.notify();
+  }
+
+  /** What differs from when the policy was opened or last saved. */
+  changesSinceSaved(): TypeChanges[] {
+    return findChanges(this.saved, takeSnapshot(this.policy));
   }
 
   setMode(type: string, mode: Mode): void {
