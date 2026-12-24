@@ -32,8 +32,13 @@ async function choose(page: Page, button: string | RegExp, file: Parameters<File
   await (await chooser).setFiles(file);
 }
 
+async function chooseLog(page: Page, file: Parameters<FileChooser['setFiles']>[0]) {
+  await page.getByRole('button', { name: 'Check event log' }).click();
+  await choose(page, 'Choose a log file', file);
+}
+
 const check = (page: Page, xml: string, name = 'events.xml') =>
-  choose(page, 'Check event log', { name, mimeType: 'text/xml', buffer: Buffer.from(xml) });
+  chooseLog(page, { name, mimeType: 'text/xml', buffer: Buffer.from(xml) });
 
 const row = (page: Page, app: string) => page.locator('tbody tr', { hasText: app });
 
@@ -63,10 +68,25 @@ test('shows what the policy would do, and follows changes to it', async ({ page 
   await expect(page.locator('tbody tr')).toHaveCount(3);
 });
 
+test('Check event log explains itself before asking for a file', async ({ page }) => {
+  await page.getByRole('button', { name: 'Check event log' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Check event log' });
+  await expect(dialog).toContainText('See which of them this policy allows and blocks');
+  await expect(dialog.getByRole('button', { name: 'Copy: Export the AppLocker events as XML' })).toBeVisible();
+  await page.evaluate(axe.source);
+  const problems = await page.evaluate(async () =>
+    (await (window as unknown as { axe: typeof import('axe-core') }).axe.run()).violations.map((v) => v.id));
+  expect(problems).toEqual([]);
+  await page.setViewportSize({ width: 640, height: 360 });
+  expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test('reads an .evtx file and says when part of it is damaged', async ({ page }) => {
   const file = evtx([{ path: '%OSDRIVE%\\A\\ONE.EXE' }], [{ path: '%OSDRIVE%\\A\\TWO.EXE' }]);
   const open = (bytes: Uint8Array) =>
-    choose(page, 'Check event log', { name: 'log.evtx', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+    chooseLog(page, { name: 'log.evtx', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
   await open(file);
   await expect(page.locator('tbody strong')).toHaveText(['ONE.EXE', 'TWO.EXE']);
   await expect(page.getByText('the file is damaged')).toHaveCount(0);

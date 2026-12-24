@@ -12,6 +12,13 @@ export interface Command {
  */
 export const ENLARGE_LOG_COMMAND = 'wevtutil sl "Microsoft-Windows-AppLocker/EXE and DLL" /ms:104857600';
 
+/** One file with every log, which is what Check event log needs. */
+export const EXPORT_EVENTS: Command = {
+  title: 'Export the AppLocker events as XML',
+  help: 'Saves all four logs in one text file. "No events were found" only means that a log is empty.',
+  text: `'<Events>', ('EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { Get-WinEvent -LogName "Microsoft-Windows-AppLocker/$_" } | ForEach-Object { $_.ToXml() }), '</Events>' | ForEach-Object { $_ } | Set-Content -Encoding UTF8 "$HOME\\Downloads\\applocker-events.xml"`,
+};
+
 /**
  * PowerShell commands for finding out what AppLocker is doing on a PC. They only read, or save
  * files to Downloads, so nobody can break a PC by trying one. Each is based on Microsoft's
@@ -61,11 +68,7 @@ export const COMMAND_GROUPS: { title: string; commands: Command[] }[] = [
         help: 'Saves all four logs as .evtx files, for “Check event log” or Event Viewer. Replaces any earlier export.',
         text: `'EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { wevtutil epl "Microsoft-Windows-AppLocker/$_" "$HOME\\Downloads\\AppLocker $_.evtx" /ow:true }`,
       },
-      {
-        title: 'Export the AppLocker events as XML',
-        help: 'Saves all four logs in one text file. "No events were found" only means that a log is empty.',
-        text: `'<Events>', ('EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { Get-WinEvent -LogName "Microsoft-Windows-AppLocker/$_" } | ForEach-Object { $_.ToXml() }), '</Events>' | ForEach-Object { $_ } | Set-Content -Encoding UTF8 "$HOME\\Downloads\\applocker-events.xml"`,
-      },
+      EXPORT_EVENTS,
       {
         title: 'Count programs that were blocked',
         help: 'Covers programs and DLLs.',

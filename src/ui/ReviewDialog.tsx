@@ -1,6 +1,8 @@
+import { Ban, Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { accountName } from '../policy/accounts';
 import type { TypeChanges } from '../policy/changes';
+import { isDefaultRule } from '../policy/defaults';
 import type { PolicyEditor } from '../policy/editor';
 import { describeCondition, explainMode, modeName, ruleName, typeTitle } from '../policy/names';
 import { KNOWN_TYPES, type Rule } from '../policy/policy';
@@ -105,12 +107,25 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
               {typeTitle(change.type)}
             </h3>
             {change.mode && (
-              <p>
-                Mode changed from {modeName(change.mode.before)} to <strong>{modeName(change.mode.after)}</strong>.{' '}
-                {explainMode(change.mode.after, change.type, collection?.rules.length ?? 0)}
+              <p className="review-mode">
+                {modeName(change.mode.before)} <span aria-hidden>→</span>
+                <span className="visually-hidden">to</span> <strong>{modeName(change.mode.after)}</strong>
+                {/* Anything that blocks is explained in full. The rest needs only a few words. */}
+                {effectOf(collection) === 'blocking' ? (
+                  <span className="quiet">
+                    {explainMode(change.mode.after, change.type, collection!.rules.length)}
+                  </span>
+                ) : (
+                  ', blocks nothing'
+                )}
               </p>
             )}
-            <RuleGroup title="Added" items={change.added} render={(rule) => <RuleSummary rule={rule} />} />
+            <RuleGroup
+              title="Added"
+              items={change.added.filter((rule) => !isDefaultRule(change.type, rule))}
+              render={(rule) => <RuleSummary rule={rule} />}
+            />
+            <DefaultRules rules={change.added.filter((rule) => isDefaultRule(change.type, rule))} />
             <RuleGroup
               title="Changed"
               items={change.changed}
@@ -177,13 +192,37 @@ function RuleGroup<T>({ title, items, render }: { title: string; items: T[]; ren
   );
 }
 
+/** Microsoft's own rules are well known, so they stay folded away and leave room for everything else. */
+function DefaultRules({ rules }: { rules: Rule[] }) {
+  if (rules.length === 0) return null;
+  return (
+    <details className="review-defaults">
+      <summary>{rules.length === 1 ? '1 default rule added' : `${rules.length} default rules added`}</summary>
+      <ul>
+        {rules.map((rule, index) => (
+          <li key={index}>
+            <RuleSummary rule={rule} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function RuleSummary({ rule }: { rule: Rule }) {
   return (
-    <>
-      <strong>{ruleName(rule)}</strong>
-      <br />
-      {rule.action} for {accountName(rule.sid)}: {describeCondition(rule.condition)}
-    </>
+    <div className="review-rule">
+      <span className={`action ${rule.action === 'Deny' ? 'deny' : 'allow'}`}>
+        {rule.action === 'Deny' ? <Ban size={16} aria-hidden /> : <Check size={16} aria-hidden />}
+        {rule.action}
+      </span>
+      <div>
+        <strong>{ruleName(rule)}</strong>
+        <span className="quiet">
+          {accountName(rule.sid)} · {describeCondition(rule.condition)}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -203,7 +242,7 @@ function summarise(changes: TypeChanges[]): string {
     .map((key) => `${count(key).toLocaleString('en-GB')} ${count(key) === 1 ? 'rule' : 'rules'} ${key}`);
   const modes = changes.filter((change) => change.mode).length;
   if (modes > 0) parts.push(`${modes} ${modes === 1 ? 'mode' : 'modes'} changed`);
-  return `${parts.join(', ')}. To save, press Save policy.`;
+  return `${parts.join(', ')}.`;
 }
 
 function listTypes(types: readonly string[]): string {

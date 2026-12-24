@@ -2,7 +2,7 @@ import { type Condition, publisherCondition } from './conditions';
 import { covers } from './coverage';
 import { typePlural } from './names';
 import { createRule } from './newRule';
-import { EVERYONE, type RuleCollection } from './policy';
+import { EVERYONE, type Rule, type RuleCollection } from './policy';
 
 export const ADMINISTRATORS = 'S-1-5-32-544';
 
@@ -53,6 +53,18 @@ export function defaultRules(type: string): DefaultRule[] {
     default:
       return [];
   }
+}
+
+/** True if a rule does exactly what one of Microsoft's default rules does. Its name isn't trusted. */
+export function isDefaultRule(type: string, { action, sid, condition, exceptions }: Rule): boolean {
+  return (
+    action === 'Allow' &&
+    condition !== null &&
+    exceptions.length === 0 &&
+    defaultRules(type).some(
+      (rule) => rule.sid === sid && covers(rule.condition, condition) && covers(condition, rule.condition),
+    )
+  );
 }
 
 /** Defaults that no existing allow rule already provides. */

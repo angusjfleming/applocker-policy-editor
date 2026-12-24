@@ -39,22 +39,22 @@ export function modeName(mode: string): string {
   }
 }
 
-/** What Windows does with a rule type in this mode. */
+/** What Windows does with a rule type in this mode, with a line for each sentence. */
 export function explainMode(mode: string, type: string, ruleCount: number): string {
   const files = typePlural(type);
   if (mode === 'AuditOnly') {
-    return `Nothing is blocked. The event log shows the ${files} that Enabled mode blocks.`;
+    return `Nothing is blocked.\nThe event log shows which ${files} Enabled mode blocks.`;
   }
   if (mode === 'Enabled') {
     if (type === 'Script') {
       // Windows records PowerShell scripts as blocked all the same:
       // https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/script-rules-in-applocker
-      return 'Windows blocks scripts that no rule allows. Blocked PowerShell scripts (.ps1) still run, but in Constrained Language Mode.';
+      return 'Windows blocks scripts that no rule allows.\nBlocked PowerShell scripts (.ps1) still run, but in Constrained Language Mode.';
     }
     return `Windows blocks ${files} that no rule allows.`;
   }
   return ruleCount > 0
-    ? 'Windows still enforces these rules, unless a different policy sets the mode. Choose Audit only or Enabled.'
+    ? 'Windows still enforces these rules, unless a different policy sets the mode.\nChoose Audit only or Enabled.'
     : `There are no rules, so this policy does not restrict ${files}.`;
 }
 

@@ -10,6 +10,7 @@ import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../po
 import type { Memberships } from '../policy/replay';
 import { findIdProblems, findLockoutRisks } from '../policy/review';
 import { AddRuleWizard } from './AddRuleWizard';
+import { CheckLogDialog } from './CheckLogDialog';
 import { CommandsDialog } from './CommandsDialog';
 import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
@@ -45,6 +46,7 @@ export function App() {
   const [wizardFiles, setWizardFiles] = useState<File[] | null>(null);
   const [isDragging, setDragging] = useState(false);
   const [isShowingCommands, setShowingCommands] = useState(false);
+  const [isExplainingLog, setExplainingLog] = useState(false);
   const [log, setLog] = useState<OpenedLog | null>(null);
   const [memberships, setMemberships] = useState<Memberships>(new Map());
   const [isShowingLog, setShowingLog] = useState(false);
@@ -301,7 +303,11 @@ export function App() {
             </>
           )}
           {file && (
-            <button type="button" onClick={() => void checkLog()}>
+            <button
+              type="button"
+              title="See what this policy does with apps that ran on a PC"
+              onClick={() => setExplainingLog(true)}
+            >
               <ListChecks size={16} aria-hidden />
               Check event log
             </button>
@@ -507,6 +513,16 @@ export function App() {
           idProblems={findIdProblems(editor.policy)}
           onSave={() => void save(review.asNew)}
           onCancel={() => setReview(null)}
+        />
+      )}
+
+      {isExplainingLog && (
+        <CheckLogDialog
+          onChoose={() => {
+            setExplainingLog(false);
+            void checkLog();
+          }}
+          onCancel={() => setExplainingLog(false)}
         />
       )}
 

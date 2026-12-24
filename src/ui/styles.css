@@ -497,6 +497,7 @@ main {
 }
 
 .band p {
+  white-space: pre-line;
   margin-top: 0.4rem;
   font-size: 1rem;
 }
@@ -897,6 +898,7 @@ dialog {
   background: var(--page);
   color: var(--ink);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 dialog.wide {
@@ -1109,7 +1111,44 @@ dialog.wide .choices {
 }
 
 .review-type {
-  margin-top: 1.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.review-mode > .quiet {
+  display: block;
+  white-space: pre-line;
+}
+
+.review-type > :not(h3) {
+  margin-left: 3.1rem;
+}
+
+.review-type > .review-mode {
+  margin-top: -0.4rem;
+}
+
+.review-defaults {
+  margin-top: 0.6rem;
+}
+
+.review-rule {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.review-rule .quiet {
+  display: block;
+}
+
+.log-steps {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding-left: 1.25rem;
 }
 
 .review-type h3 {
@@ -1121,7 +1160,7 @@ dialog.wide .choices {
 }
 
 .review-type h4 {
-  margin: 0.9rem 0 0.2rem;
+  margin: 0.9rem 0 0.2rem 3.1rem;
   font-size: 0.875rem;
 }
 
@@ -1130,8 +1169,7 @@ dialog.wide .choices {
 }
 
 .review-type li {
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--line);
+  padding: 0.4rem 0;
 }
 
 .review-fields {

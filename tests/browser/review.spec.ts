@@ -41,7 +41,10 @@ test('E3: the review shows each change, and cancelling saves nothing', async ({ 
   await expect(review(page).locator('.review-summary')).toBeFocused();
   await expect(review(page)).toContainText('3 rules added, 1 rule changed.');
   await expect(review(page).getByRole('row', { name: 'Action Allow Deny' })).toBeVisible();
-  await expect(review(page).getByRole('region', { name: 'Installers' })).toContainText('Added (3)');
+  const installers = review(page).getByRole('region', { name: 'Installers' });
+  await expect(installers.getByRole('listitem')).toHaveCount(0);
+  await installers.getByText('3 default rules added').click();
+  await expect(installers.getByRole('listitem')).toHaveCount(3);
   await expect(review(page)).toContainText('does not include Scripts and DLLs (advanced)');
 
   await review(page).getByRole('button', { name: 'Cancel' }).click();
@@ -109,6 +112,21 @@ test('rule IDs that Windows would reject stop the save, and can be replaced', as
   await review(page).getByRole('button', { name: 'Give it a new ID' }).click();
   await expect(review(page)).toContainText('1 rule changed.');
   expect((await finishSaving(page)).split(id)).toHaveLength(2);
+});
+
+test('E3: only rules that match a Microsoft default are folded away', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  await page.getByRole('button', { name: 'All programs, for administrators' }).click();
+  await page.getByRole('region', { name: 'Rule details' }).getByLabel('Action').selectOption('Deny');
+  await pressSave(page);
+  const programs = review(page).getByRole('region', { name: 'Programs' });
+  await expect(programs).toContainText('Not configured');
+  await expect(programs).toContainText('blocks nothing');
+  await expect(programs.getByText('2 default rules added')).toBeVisible();
+  // It still has a default rule's name, but it no longer does what the default does.
+  await expect(programs.getByRole('listitem')).toHaveCount(1);
+  await expect(programs.getByRole('listitem')).toContainText('Deny');
 });
 
 test('a long review starts short and can show everything', async ({ page }) => {
