@@ -171,6 +171,19 @@ test('a click still lands when it also finishes an edit', async ({ page }) => {
   }
 });
 
+test('the file name lines up with the buttons beside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 800 });
+  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  const middle = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNode(element.firstChild!);
+      const box = range.getBoundingClientRect();
+      return box.top + box.height / 2;
+    });
+  expect(Math.abs((await middle('.file-name')) - (await middle('.brand')))).toBeLessThan(2);
+});
+
 test('D7, D8 and D9: warnings, search and filters', async ({ page }) => {
   await open(page, REVIEW);
   await page.getByText('3 pairs of rules to check').click();
