@@ -1,8 +1,8 @@
+import type { FieldProblem } from 'util-kit';
 import type { PublisherCondition } from '../policy/conditions';
 import { ADMINISTRATORS } from '../policy/defaults';
 import { compareVersions, isValidVersion, parseVersion } from '../policy/coverage';
 import { isUserWritable } from '../policy/paths';
-import type { FieldProblem } from './Field';
 
 export function checkVersions(condition: PublisherCondition): FieldProblem | null {
   if (!isValidVersion(condition.lowVersion) || !isValidVersion(condition.highVersion)) {

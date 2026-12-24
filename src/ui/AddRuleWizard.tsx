@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Dialog, type FieldProblem } from 'util-kit';
 import { type AppFile, fromStoreApp, typeForName } from '../apps/appFile';
 import { type FoundFile, listFiles, readFiles, type ReadResult } from '../apps/collect';
 import { AppFileError } from '../apps/source';
@@ -12,8 +13,6 @@ import { type Action, EVERYONE, type Rule } from '../policy/policy';
 import { AccountFields, useAccountChoice } from './AccountFields';
 import { ChooseStep, type Source } from './ChooseStep';
 import { isRiskyAllow, riskyAllowMessage } from './checks';
-import { Dialog } from './Dialog';
-import type { FieldProblem } from './Field';
 import { type MatchBy, MatchStep } from './MatchStep';
 import type { Confirm } from './RuleDetails';
 

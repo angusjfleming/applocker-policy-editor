@@ -1,6 +1,5 @@
+import { CopyCommand, Dialog } from 'util-kit';
 import { COMMAND_GROUPS } from './commands';
-import { CopyCommand } from './CopyCommand';
-import { Dialog } from './Dialog';
 
 export function CommandsDialog({ onClose }: { onClose: () => void }) {
   return (

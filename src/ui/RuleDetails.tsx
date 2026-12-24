@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Field } from 'util-kit';
 import { accountName, isKnownAccount } from '../policy/accounts';
 import { type Condition, conditionKey, type PublisherCondition } from '../policy/conditions';
 import type { PolicyEditor, RuleChange } from '../policy/editor';
@@ -8,7 +9,6 @@ import { type Action, type Rule, ruleToXml } from '../policy/policy';
 import { AccountDialog } from './AccountDialog';
 import { checkVersions, isRiskyAllow, riskyAllowMessage } from './checks';
 import { ExceptionDialog } from './ExceptionDialog';
-import { Field } from './Field';
 
 export type Confirm = (question: {
   title: string;

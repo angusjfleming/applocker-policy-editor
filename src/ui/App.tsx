@@ -1,6 +1,7 @@
 import { FilePlus2, FolderOpen, ListChecks, Redo2, Save, SaveAll, Terminal, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { Dialog, ThemePicker } from 'util-kit';
 import { PolicyEditor } from '../policy/editor';
 import { droppedFiles } from '../apps/collect';
 import { EventLogError } from '../policy/events';
@@ -13,13 +14,11 @@ import { AboutDialog } from './AboutDialog';
 import { AddRuleWizard } from './AddRuleWizard';
 import { CheckLogDialog } from './CheckLogDialog';
 import { CommandsDialog } from './CommandsDialog';
-import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
 import { LogPage } from './LogPage';
 import { nameForCopy, type OpenedLog, type OpenedPolicy, pickEventLog, pickPolicy, readPolicy, type SavedPolicy, savePolicy } from './policyFiles';
 import { ReviewDialog } from './ReviewDialog';
 import { type Confirm, RuleDetails } from './RuleDetails';
-import { type Theme, useTheme } from './theme';
 import { TypePage } from './TypePage';
 
 interface OpenFile {
@@ -55,7 +54,6 @@ export function App() {
   /** Set while the review is open. `asNew` is true when the person chose Save as. */
   const [review, setReview] = useState<{ asNew: boolean } | null>(null);
   const isAsking = useRef(false);
-  const [theme, setTheme] = useTheme();
 
   const editor = file?.editor ?? null;
   const version = useSyncExternalStore((editor ?? NO_FILE).subscribe, (editor ?? NO_FILE).getVersion);
@@ -318,11 +316,7 @@ export function App() {
             <Terminal size={16} aria-hidden />
             Commands
           </button>
-          <select aria-label="Theme" value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
-            <option value="system">Match system</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
+          <ThemePicker storageKey="applocker-policy-editor.theme" />
           {file && (
             <button type="button" className="primary" onClick={() => startReview(false)}>
               <Save size={16} aria-hidden />

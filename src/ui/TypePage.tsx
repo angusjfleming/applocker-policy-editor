@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
+import { CopyCommand } from 'util-kit';
 import { ADMINISTRATORS, missingDefaults } from '../policy/defaults';
 import type { PolicyEditor } from '../policy/editor';
 import { explainMode, modeName, typePlural, typeTitle } from '../policy/names';
 import type { Mode, Rule } from '../policy/policy';
 import { findRuleNotes, type LockoutRisk } from '../policy/review';
 import { ENLARGE_LOG_COMMAND } from './commands';
-import { CopyCommand } from './CopyCommand';
 import { effectOf, TypeIcon } from './icons';
 import { RuleList } from './RuleList';
 

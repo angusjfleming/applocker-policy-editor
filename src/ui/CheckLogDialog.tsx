@@ -1,6 +1,5 @@
+import { CopyCommand, Dialog } from 'util-kit';
 import { EXPORT_EVENTS } from './commands';
-import { CopyCommand } from './CopyCommand';
-import { Dialog } from './Dialog';
 
 /** Says what checking an event log does, and how to get one, before asking for the file. */
 export function CheckLogDialog({ onChoose, onCancel }: { onChoose: () => void; onCancel: () => void }) {
