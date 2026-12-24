@@ -301,14 +301,14 @@ test('diagnostic commands can be copied, with or without a policy open', async (
   await expect(page.getByRole('button', { name: 'Commands' })).toBeVisible();
 });
 
-test('About says who the site is from and links to the issues page, with or without a policy open', async ({ page }) => {
+test('About says who the site is from and links to a new issue, with or without a policy open', async ({ page }) => {
   const about = page.getByRole('dialog', { name: 'About this site' });
   for (const isOpen of [false, true]) {
     if (isOpen) await page.getByRole('button', { name: 'Start a new policy' }).click();
     await page.getByRole('button', { name: 'About' }).click();
     await expect(about).toContainText('not affiliated with Microsoft');
-    const link = about.getByRole('link', { name: /Report a problem/ });
-    await expect(link).toHaveAttribute('href', 'https://github.com/angusjfleming/applocker-policy-editor/issues');
+    const link = about.getByRole('link', { name: 'Create an issue on GitHub' });
+    await expect(link).toHaveAttribute('href', 'https://github.com/angusjfleming/applocker-policy-editor/issues/new');
     await expect(link).toHaveAttribute('target', '_blank');
     await page.evaluate(axe.source);
     const problems = await page.evaluate(async () =>
