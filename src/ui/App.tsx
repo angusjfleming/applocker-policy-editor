@@ -316,7 +316,6 @@ export function App() {
             <Terminal size={16} aria-hidden />
             Commands
           </button>
-          <ThemePicker storageKey="applocker-policy-editor.theme" />
           {file && (
             <button type="button" className="primary" onClick={() => startReview(false)}>
               <Save size={16} aria-hidden />
@@ -483,6 +482,7 @@ export function App() {
         <button type="button" className="link" onClick={() => setShowingAbout(true)}>
           About
         </button>
+        <ThemePicker storageKey="applocker-policy-editor.theme" />
       </footer>
 
       {editor && wizardFiles && (
