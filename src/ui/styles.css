@@ -337,7 +337,6 @@ header :focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-  margin-left: auto;
 }
 
 .toolbar button:not(.primary),
@@ -363,7 +362,6 @@ header :focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem 1rem;
   padding: 0.55rem 1rem;
   background: var(--selected);
@@ -383,6 +381,21 @@ header :focus-visible {
 
 .message.risk {
   background: var(--risk);
+}
+
+footer {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.about {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.about a {
+  color: var(--accent);
 }
 
 /* Workspace */

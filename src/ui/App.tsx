@@ -9,6 +9,7 @@ import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
 import type { Memberships } from '../policy/replay';
 import { findIdProblems, findLockoutRisks } from '../policy/review';
+import { AboutDialog } from './AboutDialog';
 import { AddRuleWizard } from './AddRuleWizard';
 import { CheckLogDialog } from './CheckLogDialog';
 import { CommandsDialog } from './CommandsDialog';
@@ -46,6 +47,7 @@ export function App() {
   const [wizardFiles, setWizardFiles] = useState<File[] | null>(null);
   const [isDragging, setDragging] = useState(false);
   const [isShowingCommands, setShowingCommands] = useState(false);
+  const [isShowingAbout, setShowingAbout] = useState(false);
   const [isExplainingLog, setExplainingLog] = useState(false);
   const [log, setLog] = useState<OpenedLog | null>(null);
   const [memberships, setMemberships] = useState<Memberships>(new Map());
@@ -483,6 +485,12 @@ export function App() {
         </main>
       )}
 
+      <footer>
+        <button type="button" className="link" onClick={() => setShowingAbout(true)}>
+          About
+        </button>
+      </footer>
+
       {editor && wizardFiles && (
         <AddRuleWizard
           editor={editor}
@@ -525,6 +533,8 @@ export function App() {
           onCancel={() => setExplainingLog(false)}
         />
       )}
+
+      {isShowingAbout && <AboutDialog onClose={() => setShowingAbout(false)} />}
 
       {isShowingCommands && <CommandsDialog onClose={() => setShowingCommands(false)} />}
 
