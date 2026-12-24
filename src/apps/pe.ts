@@ -27,7 +27,7 @@ interface Section {
  * https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#process-for-generating-the-authenticode-pe-image-hash
  */
 export async function readProgram(source: Source): Promise<ProgramFile> {
-  const notProgram = new AppFileError("This isn't a Windows program, although its name says it is.");
+  const notProgram = new AppFileError('This is not a Windows program, but its name says that it is.');
   if (source.size < 64) {
     throw notProgram;
   }

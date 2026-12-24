@@ -12,6 +12,13 @@ export interface Command {
  */
 export const ENLARGE_LOG_COMMAND = 'wevtutil sl "Microsoft-Windows-AppLocker/EXE and DLL" /ms:104857600';
 
+/** One file with every log, which is what Check event log needs. */
+export const EXPORT_EVENTS: Command = {
+  title: 'Export the AppLocker events as XML',
+  help: 'Saves all four logs in one text file. "No events were found" only means that a log is empty.',
+  text: `'<Events>', ('EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { Get-WinEvent -LogName "Microsoft-Windows-AppLocker/$_" } | ForEach-Object { $_.ToXml() }), '</Events>' | ForEach-Object { $_ } | Set-Content -Encoding UTF8 "$HOME\\Downloads\\applocker-events.xml"`,
+};
+
 /**
  * PowerShell commands for finding out what AppLocker is doing on a PC. They only read, or save
  * files to Downloads, so nobody can break a PC by trying one. Each is based on Microsoft's
@@ -23,7 +30,7 @@ export const COMMAND_GROUPS: { title: string; commands: Command[] }[] = [
     commands: [
       {
         title: 'Save the policy in effect',
-        help: "Combines this PC's own policy with any from Group Policy.",
+        help: "Combines this PC's own policy with Group Policy.",
         text: 'Get-AppLockerPolicy -Effective -Xml | Out-File "$HOME\\Downloads\\applocker-effective.xml"',
       },
       {
@@ -33,7 +40,7 @@ export const COMMAND_GROUPS: { title: string; commands: Command[] }[] = [
       },
       {
         title: "Show a file's publisher, path and hash",
-        help: 'These are the details a rule can match. Change the path to your file.',
+        help: 'A rule can match these details. Change the path to your file.',
         text: 'Get-AppLockerFileInformation -Path "C:\\Windows\\System32\\notepad.exe" | Format-List',
       },
     ],
@@ -43,7 +50,7 @@ export const COMMAND_GROUPS: { title: string; commands: Command[] }[] = [
     commands: [
       {
         title: 'Check the Application Identity service',
-        help: "AppLocker can't enforce rules while this service is stopped.",
+        help: 'AppLocker enforces rules only while this service runs.',
         text: 'Get-Service AppIDSvc | Format-List Status, StartType',
       },
       {
@@ -61,19 +68,15 @@ export const COMMAND_GROUPS: { title: string; commands: Command[] }[] = [
         help: 'Saves all four logs as .evtx files, for “Check event log” or Event Viewer. Replaces any earlier export.',
         text: `'EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { wevtutil epl "Microsoft-Windows-AppLocker/$_" "$HOME\\Downloads\\AppLocker $_.evtx" /ow:true }`,
       },
-      {
-        title: 'Export the AppLocker events as XML',
-        help: 'Saves all four logs in one text file. "No events were found" only means that a log is empty.',
-        text: `'<Events>', ('EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { Get-WinEvent -LogName "Microsoft-Windows-AppLocker/$_" } | ForEach-Object { $_.ToXml() }), '</Events>' | ForEach-Object { $_ } | Set-Content -Encoding UTF8 "$HOME\\Downloads\\applocker-events.xml"`,
-      },
+      EXPORT_EVENTS,
       {
         title: 'Count programs that were blocked',
         help: 'Covers programs and DLLs.',
         text: 'Get-AppLockerFileInformation -EventLog -EventType Denied -Statistics',
       },
       {
-        title: 'Count programs that Audit only would have blocked',
-        help: 'Covers programs and DLLs. Check this before you choose Enabled.',
+        title: 'Count programs that Audit only recorded',
+        help: 'Enabled mode blocks these programs and DLLs. Check them before you choose Enabled.',
         text: 'Get-AppLockerFileInformation -EventLog -EventType Audited -Statistics',
       },
     ],

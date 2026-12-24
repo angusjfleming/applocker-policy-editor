@@ -156,7 +156,7 @@ describe('lockout checks', () => {
       editor.addMissingDefaults('Exe');
       editor.setMode('Exe', mode);
       expect(findLockoutRisks(editor.policy)).toEqual([
-        { type: 'Appx', enforcedBy: 'Exe', message: expect.stringContaining('Every Store app would be blocked') },
+        { type: 'Appx', enforcedBy: 'Exe', message: expect.stringContaining('This policy blocks every Store app') },
       ]);
       editor.addMissingDefaults('Appx');
       expect(findLockoutRisks(editor.policy)).toEqual([]);

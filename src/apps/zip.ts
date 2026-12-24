@@ -23,7 +23,7 @@ export class ZipFile {
       end--;
     }
     if (end < 0) {
-      throw new AppFileError("This isn't an app package, although its name says it is.");
+      throw new AppFileError('This is not an app package, but its name says that it is.');
     }
 
     let size = tail.getUint32(end + 12, true);

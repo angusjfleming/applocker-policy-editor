@@ -1,14 +1,32 @@
 # AppLocker Policy Editor
 
-A website for viewing and editing Windows AppLocker policies without touching XML. Open a policy file, change it, and save it. Files stay on your PC: the page blocks itself from sending anything.
+Use this website to view and edit Windows AppLocker policies without XML. Open a policy file, change it and save it. Your files stay on your PC. The page blocks itself from sending data.
 
-**Status:** working. You can open, view, search, edit and save policies. You can also make rules from programs, DLLs, installers, scripts and Store apps, and check a policy against an exported AppLocker event log. Before each save, the site shows what changed and refuses to save a policy that could lock people out. On a Windows 11 Pro PC, the site's default policy was tested with programs, installers, scripts and Store apps set to Enabled, for a standard user and an administrator. It blocked and allowed what it should. DLL rules haven't been tested in Enabled.
+**Status:** the web version works. You can do these tasks:
+
+- Open, view, search, edit and save policies.
+- Make rules from programs, installers, scripts, Store apps and DLLs.
+- Check a policy against an exported AppLocker event log.
+
+Before each save, the site shows what changed. It does not save a policy that can lock people out.
+
+**Tested on Windows 11 Pro:** the default policy, with programs, installers, scripts and Store apps set to Enabled. It blocked and allowed the correct files for a standard user and an administrator. DLL rules in Enabled mode are not tested.
+
+## Rule types
+
+| Rule type | File types |
+| --- | --- |
+| Programs | `.exe`, `.com` |
+| Installers | `.msi`, `.msp`, `.mst` |
+| Scripts | `.ps1`, `.bat`, `.cmd`, `.vbs`, `.js` |
+| Store apps | `.appx`, `.msix` |
+| DLLs (advanced) | `.dll`, `.ocx` |
 
 ## Using it
 
 1. In Windows, open PowerShell as an administrator and run `Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"`.
-2. Open that file in the site, make your changes and save. Your original file is kept, because the changes are saved as a new file.
-3. Test the result on a PC or virtual machine you can afford to lock yourself out of, in Audit only mode first.
+2. Open that file in the site. Make your changes and save. The site saves a new file and keeps your original.
+3. Test the new file in Audit only mode first. Use a PC or virtual machine that you can afford to be locked out of.
 
 ## Layout
 
@@ -17,19 +35,3 @@ A website for viewing and editing Windows AppLocker policies without touching XM
 - `src/ui/`: the screens.
 - `tests/unit/` and `tests/browser/`: tests, named after the entries in the test plan.
 - `docs/TEST-PLAN.md`: the approved acceptance tests.
-
-## Working on it
-
-Needs Node.js 22 or later.
-
-```
-npm ci
-npm run dev                 # run it locally
-npm test                    # logic tests
-npx playwright install chromium
-npm run test:browser        # browser tests
-npm run build               # the site, in dist/
-npm run build:single-file   # the whole site as one HTML file, in dist-single-file/
-```
-
-Changes merged to `main` are tested and then published to GitHub Pages.

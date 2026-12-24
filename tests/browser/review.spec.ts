@@ -41,8 +41,11 @@ test('E3: the review shows each change, and cancelling saves nothing', async ({ 
   await expect(review(page).locator('.review-summary')).toBeFocused();
   await expect(review(page)).toContainText('3 rules added, 1 rule changed.');
   await expect(review(page).getByRole('row', { name: 'Action Allow Deny' })).toBeVisible();
-  await expect(review(page).getByRole('region', { name: 'Installers' })).toContainText('Added (3)');
-  await expect(review(page)).toContainText("doesn't mention Scripts and DLLs (advanced)");
+  const installers = review(page).getByRole('region', { name: 'Installers' });
+  await expect(installers.getByRole('listitem')).toHaveCount(0);
+  await installers.getByText('3 default rules added').click();
+  await expect(installers.getByRole('listitem')).toHaveCount(3);
+  await expect(review(page)).toContainText('does not include Scripts and DLLs (advanced)');
 
   await review(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(review(page)).toHaveCount(0);
@@ -53,7 +56,7 @@ test('E3: the review shows each change, and cancelling saves nothing', async ({ 
   await pressSave(page);
   expect(await finishSaving(page)).toContain('Action="Deny"');
   await pressSave(page);
-  await expect(review(page)).toContainText('No rules or modes have changed');
+  await expect(review(page)).toContainText('There are no changes');
 });
 
 for (const mode of ['Enabled', 'NotConfigured']) {
@@ -62,7 +65,7 @@ for (const mode of ['Enabled', 'NotConfigured']) {
     await open(page, policy(`<RuleCollection Type="Script" EnforcementMode="${mode}">${rule}</RuleCollection>`));
     for (const start of [() => pressSave(page), () => page.keyboard.press('Control+Shift+s')]) {
       await start();
-      await expect(review(page)).toContainText("can't be saved yet");
+      await expect(review(page)).toContainText('You cannot save this policy yet. It can lock people out.');
       await expect(review(page)).toContainText('All scripts in the Windows folder');
       await expect(review(page)).toContainText('All scripts in the Program Files folder');
       await expect(review(page).getByRole('button', { name: 'Save policy' })).toHaveCount(0);
@@ -88,7 +91,7 @@ test('E11: blocking every Store app stops the save, and either fix works', async
   const xml = SAMPLE.replace(/<RuleCollection Type="Appx"[\s\S]*?<\/RuleCollection>/, '');
   await open(page, xml);
   await pressSave(page);
-  await expect(review(page)).toContainText('Every Store app would be blocked');
+  await expect(review(page)).toContainText('This policy blocks every Store app');
   await expect(review(page).getByRole('button', { name: 'Save policy' })).toHaveCount(0);
   await review(page).getByRole('button', { name: 'Add default rules' }).click();
   expect(await finishSaving(page)).toContain('All signed Store apps');
@@ -103,12 +106,27 @@ test('rule IDs that Windows would reject stop the save, and can be replaced', as
   const id = '6ad2e4e0-1111-4a1b-8f0e-2b1f3c4d5e6f';
   await open(page, SAMPLE.replace('922816cf-3a0f-4e0c-b8a9-0e5b0b1b8b11', id));
   await pressSave(page);
-  await expect(review(page)).toContainText('Windows would reject it');
+  await expect(review(page)).toContainText('Windows rejects policies with incorrect rule IDs');
   await expect(review(page)).toContainText('“Vendor X” in Programs has an ID');
   await expect(review(page).getByRole('button', { name: 'Save policy' })).toHaveCount(0);
   await review(page).getByRole('button', { name: 'Give it a new ID' }).click();
   await expect(review(page)).toContainText('1 rule changed.');
   expect((await finishSaving(page)).split(id)).toHaveLength(2);
+});
+
+test('E3: only rules that match a Microsoft default are folded away', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  await page.getByRole('button', { name: 'All programs, for administrators' }).click();
+  await page.getByRole('region', { name: 'Rule details' }).getByLabel('Action').selectOption('Deny');
+  await pressSave(page);
+  const programs = review(page).getByRole('region', { name: 'Programs' });
+  await expect(programs).toContainText('Not configured');
+  await expect(programs).toContainText('blocks nothing');
+  await expect(programs.getByText('2 default rules added')).toBeVisible();
+  // It still has a default rule's name, but it no longer does what the default does.
+  await expect(programs.getByRole('listitem')).toHaveCount(1);
+  await expect(programs.getByRole('listitem')).toContainText('Deny');
 });
 
 test('a long review starts short and can show everything', async ({ page }) => {

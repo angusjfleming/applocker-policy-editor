@@ -72,7 +72,7 @@ describe('reading an event log', () => {
     ['a policy', '<AppLockerPolicy Version="1" />', 'an AppLocker policy, not an event log'],
     ['empty', '<Events></Events>', 'event log is empty'],
     ['unrelated', eventLog(event()).replaceAll('AppLocker/', 'Other/'), 'no AppLocker events'],
-    ['without any decisions', eventLog(OTHER_EVENT), 'none of them records an app'],
+    ['without any decisions', eventLog(OTHER_EVENT), 'none of them records an allowed or blocked app'],
     ['a damaged .evtx file', 'ElfFile\0', '.evtx file is damaged'],
     ['carrying a DOCTYPE', '<!DOCTYPE x><Events />', 'DOCTYPE'],
   ])('J4: explains a file that is %s', (_, text, message) => {
@@ -182,7 +182,7 @@ describe('checking apps against a policy', () => {
     expect(outcome(document, file, { [GROUP]: false })).toBe('blocked');
 
     const denied = policy(rule(path('*')) + rule(path('*'), { sid: GROUP, action: 'Deny' }));
-    expect(judge(denied, file)).toMatchObject({ outcome: 'unsure', reason: expect.stringContaining('might deny it') });
+    expect(judge(denied, file)).toMatchObject({ outcome: 'unsure', reason: expect.stringContaining('possibly denies it') });
     expect(outcome(denied, file, { [GROUP]: false })).toBe('allowed');
     expect(accountsToAsk(denied, read(eventLog(event(file))).apps)).toEqual([GROUP]);
   });
@@ -219,7 +219,7 @@ describe('checking apps against a policy', () => {
     expect(outcome(policy(rule(path('*')) + rule(product, { action: 'Deny' })), file)).toBe('unsure');
     expect(judge(policy(rule(product)), file)).toMatchObject({
       outcome: 'unsure',
-      reason: expect.stringContaining('were lost'),
+      reason: expect.stringContaining('lost some characters'),
     });
     expect(outcome(policy(rule(publisher('O=M', 'OFFICE® SYSTEM'))), file)).toBe('blocked');
     expect(outcome(policy(rule(publisher('O=M'))), file)).toBe('allowed');
@@ -231,19 +231,19 @@ describe('checking apps against a policy', () => {
     const script = { id: 8007, type: 'SCRIPT', path: 'C:\\A.PS1', hash: '' };
     expect(judge(policy(rule(hash(`0x${HASH}`)), 'Script'), script)).toMatchObject({
       outcome: 'unsure',
-      reason: expect.stringContaining("doesn't include this file's hash"),
+      reason: expect.stringContaining('does not include the hash of this file'),
     });
   });
 
   it('J3: gives the reason when the log or the policy leaves something out', () => {
     const cases: [PolicyDocument, EventFields, string][] = [
-      [policy(rule(hash(`0x${HASH}`))), { path: 'C:\\A.EXE' }, "doesn't include this file's hash"],
-      [policy(rule(path('C:\\Tools\\*'))), { hash: HASH }, "doesn't include this file's path"],
+      [policy(rule(hash(`0x${HASH}`))), { path: 'C:\\A.EXE' }, 'does not include the hash of this file'],
+      [policy(rule(path('C:\\Tools\\*'))), { hash: HASH }, 'does not include the path of this file'],
       [policy(rule(path('C:\\Windows\\System32\\*'))), { path: '%SYSTEM32%\\A.EXE' }, 'which of two Windows folders'],
-      [policy(rule(publisher('*'))), { path: 'C:\\A.EXE', signature: '' }, 'who published this file'],
+      [policy(rule(publisher('*'))), { path: 'C:\\A.EXE', signature: '' }, 'does not show the publisher'],
       [policy(rule(publisher('*', '*', 'A'))), { signature: 'O=C\\P\\A.EXE\\1.0.0.0' }, 'part of the file name'],
-      [policy(`${rule(path('*'))}<FutureRule Id="1" Action="Deny" />`), { path: 'C:\\A.EXE' }, "doesn't recognise"],
-      [policy(rule(path('*'), { exceptions: '<FutureCondition />' })), { path: 'C:\\A.EXE' }, "doesn't recognise"],
+      [policy(`${rule(path('*'))}<FutureRule Id="1" Action="Deny" />`), { path: 'C:\\A.EXE' }, 'does not recognise'],
+      [policy(rule(path('*'), { exceptions: '<FutureCondition />' })), { path: 'C:\\A.EXE' }, 'does not recognise'],
       [policy(rule(path('D:\\*'))), { path: 'C:\\A.EXE', user: 'S-1-5-18' }, 'Windows service'],
     ];
     for (const [document, fields, reason] of cases) {

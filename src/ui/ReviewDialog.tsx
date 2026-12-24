@@ -1,6 +1,8 @@
+import { Ban, Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { accountName } from '../policy/accounts';
 import type { TypeChanges } from '../policy/changes';
+import { isDefaultRule } from '../policy/defaults';
 import type { PolicyEditor } from '../policy/editor';
 import { describeCondition, explainMode, modeName, ruleName, typeTitle } from '../policy/names';
 import { KNOWN_TYPES, type Rule } from '../policy/policy';
@@ -47,9 +49,9 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
     >
       <p ref={summary} tabIndex={-1} className="review-summary">
         {risks.length > 0
-          ? "This policy can't be saved yet, because it could lock people out."
+          ? 'You cannot save this policy yet. It can lock people out.'
           : idProblems.length > 0
-            ? "This policy can't be saved yet, because Windows would reject it."
+            ? 'You cannot save this policy yet. Windows rejects policies with incorrect rule IDs.'
             : summarise(changes)}
       </p>
 
@@ -61,7 +63,7 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
             {idProblems.length === 1
               ? `${nameWithType(idProblems[0]!)} has an ID that is missing, invalid or used by another rule.`
               : `${idProblems.length.toLocaleString('en-GB')} rules have IDs that are missing, invalid or used by another rule. The first is ${nameWithType(idProblems[0]!)}.`}{' '}
-            A new ID doesn't change what a rule does.
+            A new ID does not change what a rule does.
           </p>
           <div className="review-fixes">
             <button type="button" className="primary" onClick={() => fix(() => editor.replaceIds(idProblems))}>
@@ -105,12 +107,25 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
               {typeTitle(change.type)}
             </h3>
             {change.mode && (
-              <p>
-                Mode changed from {modeName(change.mode.before)} to <strong>{modeName(change.mode.after)}</strong>.{' '}
-                {explainMode(change.mode.after, change.type, collection?.rules.length ?? 0)}
+              <p className="review-mode">
+                {modeName(change.mode.before)} <span aria-hidden>→</span>
+                <span className="visually-hidden">to</span> <strong>{modeName(change.mode.after)}</strong>
+                {/* Anything that blocks is explained in full. The rest needs only a few words. */}
+                {effectOf(collection) === 'blocking' ? (
+                  <span className="quiet">
+                    {explainMode(change.mode.after, change.type, collection!.rules.length)}
+                  </span>
+                ) : (
+                  ', blocks nothing'
+                )}
               </p>
             )}
-            <RuleGroup title="Added" items={change.added} render={(rule) => <RuleSummary rule={rule} />} />
+            <RuleGroup
+              title="Added"
+              items={change.added.filter((rule) => !isDefaultRule(change.type, rule))}
+              render={(rule) => <RuleSummary rule={rule} />}
+            />
+            <DefaultRules rules={change.added.filter((rule) => isDefaultRule(change.type, rule))} />
             <RuleGroup
               title="Changed"
               items={change.changed}
@@ -145,8 +160,8 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
 
       {missing.length > 0 && (
         <p className="quiet review-note">
-          The file you opened doesn't mention {listTypes(missing)}. The saved file lists{' '}
-          {missing.length === 1 ? 'it' : 'them'} as empty, so replacing a PC's policy with it clears any old rules of{' '}
+          The opened file does not include {listTypes(missing)}. The saved file lists{' '}
+          {missing.length === 1 ? 'it' : 'them'} as empty. If it replaces the policy on a PC, it clears old rules of{' '}
           {missing.length === 1 ? 'that type' : 'those types'}.
         </p>
       )}
@@ -177,13 +192,37 @@ function RuleGroup<T>({ title, items, render }: { title: string; items: T[]; ren
   );
 }
 
+/** Microsoft's own rules are well known, so they stay folded away and leave room for everything else. */
+function DefaultRules({ rules }: { rules: Rule[] }) {
+  if (rules.length === 0) return null;
+  return (
+    <details className="review-defaults">
+      <summary>{rules.length === 1 ? '1 default rule added' : `${rules.length} default rules added`}</summary>
+      <ul>
+        {rules.map((rule, index) => (
+          <li key={index}>
+            <RuleSummary rule={rule} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function RuleSummary({ rule }: { rule: Rule }) {
   return (
-    <>
-      <strong>{ruleName(rule)}</strong>
-      <br />
-      {rule.action} for {accountName(rule.sid)}: {describeCondition(rule.condition)}
-    </>
+    <div className="review-rule">
+      <span className={`action ${rule.action === 'Deny' ? 'deny' : 'allow'}`}>
+        {rule.action === 'Deny' ? <Ban size={16} aria-hidden /> : <Check size={16} aria-hidden />}
+        {rule.action}
+      </span>
+      <div>
+        <strong>{ruleName(rule)}</strong>
+        <span className="quiet">
+          {accountName(rule.sid)} · {describeCondition(rule.condition)}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -194,7 +233,7 @@ function nameWithType(rule: Rule): string {
 
 function summarise(changes: TypeChanges[]): string {
   if (changes.length === 0) {
-    return 'No rules or modes have changed since this policy was opened or last saved.';
+    return 'There are no changes since you last opened or saved this policy.';
   }
   const count = (key: 'added' | 'changed' | 'removed') =>
     changes.reduce((total, change) => total + change[key].length, 0);
@@ -203,7 +242,7 @@ function summarise(changes: TypeChanges[]): string {
     .map((key) => `${count(key).toLocaleString('en-GB')} ${count(key) === 1 ? 'rule' : 'rules'} ${key}`);
   const modes = changes.filter((change) => change.mode).length;
   if (modes > 0) parts.push(`${modes} ${modes === 1 ? 'mode' : 'modes'} changed`);
-  return `${parts.join(', ')}. Nothing is saved until you press Save policy.`;
+  return `${parts.join(', ')}.`;
 }
 
 function listTypes(types: readonly string[]): string {

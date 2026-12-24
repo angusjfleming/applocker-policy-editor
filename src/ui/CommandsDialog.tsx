@@ -6,8 +6,8 @@ export function CommandsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Diagnostic commands" wide onCancel={onClose}>
       <p>
-        Run these in Windows PowerShell as an administrator, on the PC you're checking. They don't change any settings.
-        Saved files go to the Downloads folder of the account that runs PowerShell.
+        Run these in Windows PowerShell as an administrator, on the PC that you want to check. They do not change
+        settings. Files go to the Downloads folder of the account that runs PowerShell.
       </p>
       {COMMAND_GROUPS.map((group) => (
         <section key={group.title} className="command-group">

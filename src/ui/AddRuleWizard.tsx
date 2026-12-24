@@ -36,7 +36,7 @@ interface AddRuleWizardProps {
   onCancel: () => void;
 }
 
-const NO_CHOICE = 'Choose something to make a rule for first.';
+const NO_CHOICE = 'Choose a file or app first.';
 
 /** Makes rules from files, a path or Store apps, in three steps or fewer. */
 export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCancel }: AddRuleWizardProps) {
@@ -117,7 +117,7 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
       (/[*?]/.test(clean) || /\.[^.\\/]+$/.test(clean)
         ? null
         : {
-            message: 'This looks like a folder. End it with \\* to include everything in it.',
+            message: 'This looks like a folder. To include all its files, add \\* to the end.',
             suggestion: `${clean.replace(/\\+$/, '')}\\*`,
           });
     setProblem(found);
@@ -130,7 +130,7 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
     } else if (step === 'choose') {
       const isReading = choices.some((choice) => choice.result === null);
       if (isReading || apps.length === 0) {
-        setProblem({ message: isReading ? 'Wait for the files to finish being read.' : NO_CHOICE });
+        setProblem({ message: isReading ? 'The page is still reading. Wait, then try again.' : NO_CHOICE });
         return;
       }
       // Start with the narrowest rule that still works after an update. An installer's file name is a
@@ -171,7 +171,7 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
     const risky = rules.find((rule) => rule.condition.kind === 'path' && isRiskyAllow(action, sid, rule.condition.path));
     if (risky?.condition.kind === 'path') {
       const agreed = await confirm({
-        title: 'This rule would be easy to get around',
+        title: 'This rule is easy to bypass',
         message: riskyAllowMessage(risky.condition.path),
         confirmText: 'Allow it anyway',
         danger: true,
@@ -185,7 +185,7 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
   const steps = source === 'path' ? ['choose', 'finish'] : ['choose', 'match', 'finish'];
   const titles = {
     choose: 'Choose what the rule is for',
-    match: 'Choose how to recognise it',
+    match: 'Choose how to match it',
     finish: 'Allow or deny',
   };
   const newlyAudited = [...new Set(drafts.map((draft) => draft.type))].filter((t) => {
@@ -265,18 +265,18 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
       {step === 'finish' && (
         <>
           <fieldset className="choices">
-            <legend>What should happen</legend>
+            <legend>Action</legend>
             <label>
               <input type="radio" name="action" checked={action === 'Allow'} onChange={() => setAction('Allow')} />
               Allow it to run
             </label>
             <label>
               <input type="radio" name="action" checked={action === 'Deny'} onChange={() => setAction('Deny')} />
-              Deny it, even if another rule allows it
+              Deny it. This overrides rules that allow it.
             </label>
           </fieldset>
           {action === 'Deny' && matchBy === 'publisher' && !usesPath && scope === 'version' && (
-            <p className="quiet">Older versions aren't covered. To deny those too, go back and choose any version.</p>
+            <p className="quiet">This does not deny older versions. To deny them too, choose “any version” in the previous step.</p>
           )}
           <AccountFields legend="Who it applies to" account={account} />
           {drafts.length === 1 ? (
@@ -307,8 +307,8 @@ export function AddRuleWizard({ editor, type, startWith, confirm, onAdded, onCan
           )}
           {newlyAudited.length > 0 && (
             <p className="field">
-              {newlyAudited.map(typeTitle).join(' and ')} {newlyAudited.length === 1 ? 'has' : 'have'} no rules yet, so
-              the mode will be set to Audit only. Otherwise Windows would start blocking everything else of that type.
+              This sets {newlyAudited.map(typeTitle).join(' and ')} to Audit only. Otherwise, Windows blocks everything
+              else of that type.
             </p>
           )}
         </>

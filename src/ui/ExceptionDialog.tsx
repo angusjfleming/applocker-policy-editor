@@ -47,7 +47,7 @@ export function ExceptionDialog({ publisherOnly, startFrom, onAdd, onCancel }: E
       highVersion: any(high),
     });
     const found = [publisher, product, binary].every((text) => !text.trim())
-      ? { message: 'Fill in at least a publisher, product or file name. Otherwise the exception cancels the whole rule.' }
+      ? { message: 'Enter a publisher, product or file name. An empty exception cancels the whole rule.' }
       : checkVersions(condition);
     setProblem(found);
     if (!found) {
@@ -76,7 +76,7 @@ export function ExceptionDialog({ publisherOnly, startFrom, onAdd, onCancel }: E
 
   return (
     <Dialog title="Add an exception" confirmText="Add exception" onConfirm={confirm} onCancel={onCancel}>
-      <p>The rule will not apply to anything that matches the exception.</p>
+      <p>The rule does not apply to anything that matches the exception.</p>
       {!publisherOnly && (
         <fieldset className="choices inline">
           <legend>Match by</legend>
@@ -91,10 +91,10 @@ export function ExceptionDialog({ publisherOnly, startFrom, onAdd, onCancel }: E
         </fieldset>
       )}
       {kind === 'path' ? (
-        box('Folder or file path', path, setPath, 'End a folder with \\* to include everything in it.')
+        box('Folder or file path', path, setPath, 'To include all files in a folder, add \\* to the end.')
       ) : (
         <>
-          {box('Publisher', publisher, setPublisher, 'As shown in the signature, such as O=CONTOSO, L=LONDON, C=GB.')}
+          {box('Publisher', publisher, setPublisher, 'Copy it from the signature. Example: O=CONTOSO, L=LONDON, C=GB.')}
           {box('Product', product, setProduct)}
           {!publisherOnly && box('File name', binary, setBinary)}
           <div className="pair">

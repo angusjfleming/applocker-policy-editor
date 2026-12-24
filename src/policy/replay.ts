@@ -84,7 +84,7 @@ function judgeFor(policy: PolicyDocument, type: string, memberships: Memberships
     if (hasUnknownRules) {
       return {
         outcome: 'unsure',
-        reason: `The policy has ${typePlural(type)} rules that this app doesn't recognise.`,
+        reason: `The policy has ${typePlural(type)} rules that this app does not recognise.`,
         rule: null,
       };
     }
@@ -92,16 +92,16 @@ function judgeFor(policy: PolicyDocument, type: string, memberships: Memberships
     const allow = strongestMatch(allows, app, memberships);
     if (allow?.doubt === null) {
       return deny
-        ? { outcome: 'unsure', reason: `“${ruleName(deny.rule)}” might deny it. ${deny.doubt}`, rule: deny.rule }
+        ? { outcome: 'unsure', reason: `“${ruleName(deny.rule)}” possibly denies it. ${deny.doubt}`, rule: deny.rule }
         : { outcome: 'allowed', reason: `“${ruleName(allow.rule)}” allows it.`, rule: allow.rule };
     }
     if (allow) {
-      return { outcome: 'unsure', reason: `“${ruleName(allow.rule)}” might allow it. ${allow.doubt}`, rule: allow.rule };
+      return { outcome: 'unsure', reason: `“${ruleName(allow.rule)}” possibly allows it. ${allow.doubt}`, rule: allow.rule };
     }
     if (SERVICE_ACCOUNTS.has(app.user.toUpperCase())) {
       return {
         outcome: 'unsure',
-        reason: 'No rule allows it, but it ran as a Windows service, and AppLocker usually leaves those alone.',
+        reason: 'No rule allows it, but it ran as a Windows service. AppLocker usually ignores services.',
         rule: null,
       };
     }
@@ -112,20 +112,20 @@ function judgeFor(policy: PolicyDocument, type: string, memberships: Memberships
 function withoutRules(policy: PolicyDocument, type: string, isEnabled: boolean, hasUnknownRules: boolean): Verdict {
   const files = typePlural(type);
   if (hasUnknownRules) {
-    return { outcome: 'unsure', reason: `The policy has ${files} rules that this app doesn't recognise.`, rule: null };
+    return { outcome: 'unsure', reason: `The policy has ${files} rules that this app does not recognise.`, rule: null };
   }
   // Windows reports this as event 8027.
   if (type === 'Appx' && (policy.findCollection('Exe')?.rules.length ?? 0) > 0) {
     return {
       outcome: 'blocked',
-      reason: 'Every Store app is blocked when there are rules for programs but none for Store apps.',
+      reason: 'The policy has rules for programs but none for Store apps, so Windows blocks every Store app.',
       rule: null,
     };
   }
   if (isEnabled) {
-    return { outcome: 'unsure', reason: `Rules for ${files} are Enabled, but there aren't any.`, rule: null };
+    return { outcome: 'unsure', reason: `Rules for ${files} are Enabled, but there are none.`, rule: null };
   }
-  return { outcome: 'allowed', reason: `The policy has no rules for ${files}, so it doesn't restrict them.`, rule: null };
+  return { outcome: 'allowed', reason: `The policy has no rules for ${files}, so it does not restrict them.`, rule: null };
 }
 
 /** The first rule that certainly matches, or failing that the first that might. */
@@ -146,7 +146,7 @@ function strongestMatch(rules: Rule[], app: LoggedApp, memberships: Memberships)
 function ruleMatches(rule: Rule, app: LoggedApp, memberships: Memberships): Answer {
   const condition = rule.condition
     ? conditionMatches(rule.condition, app)
-    : unsure("The rule uses something this app doesn't recognise.");
+    : unsure('The rule uses something that this app does not recognise.');
   if (condition.matches === false) {
     return NO;
   }
@@ -164,7 +164,7 @@ function ruleMatches(rule: Rule, app: LoggedApp, memberships: Memberships): Answ
   if (unclear) {
     return unclear;
   }
-  return hasUnknownExceptions(rule) ? unsure("The rule has an exception this app doesn't recognise.") : YES;
+  return hasUnknownExceptions(rule) ? unsure('The rule has an exception that this app does not recognise.') : YES;
 }
 
 function hasUnknownExceptions(rule: Rule): boolean {
@@ -181,12 +181,12 @@ function accountMatches(sid: string, app: LoggedApp, memberships: Memberships): 
   }
   const isMember = memberships.get(membershipKey(app.user, account));
   if (isMember === undefined) {
-    return unsure(`It depends on whether this user is in ${accountName(sid)}.`);
+    return unsure(`The result depends on whether this user is in ${accountName(sid)}.`);
   }
   // Tested on Windows 11: an administrator's ordinary programs matched a rule for Administrators, but
   // their ordinary scripts did not. Other types have not been tested, so they are not assumed to match.
   if (isMember && account === ADMINISTRATORS && app.type !== 'Exe') {
-    return unsure("It depends on whether it was run as administrator, which the log doesn't show.");
+    return unsure('The log does not show whether it was run as administrator.');
   }
   return isMember ? YES : NO;
 }
@@ -207,14 +207,14 @@ function hashMatches(condition: HashCondition, app: LoggedApp): Answer {
     return NO;
   }
   if (!app.hash) {
-    return unsure("The log doesn't include this file's hash.");
+    return unsure('The log does not include the hash of this file.');
   }
   if (condition.hashes.some((hash) => hash.data.replace(/^0x/i, '').toUpperCase() === app.hash)) {
     return YES;
   }
   return condition.hashes.every((hash) => hash.type.toUpperCase() === 'SHA256')
     ? NO
-    : unsure('The rule uses a kind of hash that the log may not include.');
+    : unsure('The rule uses a type of hash that the log does not always include.');
 }
 
 function publisherMatches(condition: PublisherCondition, app: LoggedApp): Answer {
@@ -223,7 +223,7 @@ function publisherMatches(condition: PublisherCondition, app: LoggedApp): Answer
     return NO;
   }
   if (!signature) {
-    return unsure("The log doesn't say who published this file.");
+    return unsure('The log does not show the publisher of this file.');
   }
   // An asterisk only means "any" on its own in these two fields:
   // https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/understanding-the-publisher-rule-condition-in-applocker
@@ -258,10 +258,10 @@ function publisherMatches(condition: PublisherCondition, app: LoggedApp): Answer
   }
   return version || (condition.lowVersion === '*' && condition.highVersion === '*')
     ? YES
-    : unsure("The log doesn't give the file's version.");
+    : unsure('The log does not show the version of this file.');
 }
 
-const LOST_CHARACTERS = 'Some characters in its details were lost when the log was exported.';
+const LOST_CHARACTERS = 'The export of the log lost some characters in its details.';
 
 function compareNames(wanted: string, actual: string): 'same' | 'different' | 'unclear' {
   if (wanted === '*' || wanted.toUpperCase() === actual.toUpperCase()) {
@@ -283,7 +283,7 @@ function pathMatches(condition: PathCondition, app: LoggedApp): Answer {
   }
   const places = placesOf(app);
   if (places.length === 0) {
-    return unsure("The log doesn't include this file's path.");
+    return unsure('The log does not include the path of this file.');
   }
 
   const patterns = expand(withDriveVariable(wanted, systemDrive(app)));
@@ -295,11 +295,11 @@ function pathMatches(condition: PathCondition, app: LoggedApp): Answer {
     return NO;
   }
   if (wanted.includes('?')) {
-    return unsure("Microsoft doesn't say whether “?” works in a path.");
+    return unsure('Microsoft does not say whether “?” works in a path.');
   }
   return matched.length === places.length
     ? YES
-    : unsure("The log doesn't show which of two Windows folders the file is in, and the rule covers only one.");
+    : unsure('The log does not show which of two Windows folders has the file. The rule covers only one of them.');
 }
 
 /** A name shortened by Windows for old programs, such as "hello-~1.exe", or one that lost characters on export. */
@@ -332,7 +332,7 @@ function unclearNameMatches(patterns: string[], places: string[]): Answer {
     : unsure(
         places.some((place) => place.includes(LOST_CHARACTER))
           ? LOST_CHARACTERS
-          : 'The path is shortened, as in “NAME~1”, so it may not match the way it looks.',
+          : 'The path is shortened, as in “NAME~1”. The full path is possibly different.',
       );
 }
 

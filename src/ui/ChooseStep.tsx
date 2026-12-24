@@ -2,7 +2,7 @@ import { FileUp, FolderSearch } from 'lucide-react';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { droppedFiles, type FoundFile, listFiles } from '../apps/collect';
 import { LIST_APPS_COMMAND } from '../apps/storeApps';
-import { organisationName, typeTitle } from '../policy/names';
+import { fileTypes, organisationName, typeTitle } from '../policy/names';
 import { canHaveRule, type Choice } from './AddRuleWizard';
 import { CopyCommand } from './CopyCommand';
 
@@ -82,7 +82,7 @@ function FilePicker({ files, onFiles, onFilesChange }: ChooseStepProps) {
           void droppedFiles(event.dataTransfer).then((found) => onFiles(listFiles(found)));
         }}
       >
-        <p>Drop programs, installers, scripts, DLLs or app packages here. They stay on this PC.</p>
+        <p>Drop files here, such as .exe, .msi, .ps1, .msix or .dll. They stay on this PC.</p>
         <button type="button" onClick={() => fileInput.current!.click()}>
           <FileUp size={16} aria-hidden />
           Choose files
@@ -113,11 +113,11 @@ function PathFields({ path, onPath, pathType, onPathType }: ChooseStepProps) {
     <>
       <PathField path={path} onPath={onPath} />
       <div className="field">
-        <label htmlFor="path-type">What it's for</label>
+        <label htmlFor="path-type">File type</label>
         <select id="path-type" value={pathType} onChange={(event) => onPathType(event.target.value)}>
           {['Exe', 'Msi', 'Script', 'Dll'].map((type) => (
             <option key={type} value={type}>
-              {typeTitle(type)}
+              {typeTitle(type)}: {fileTypes(type)}
             </option>
           ))}
         </select>
@@ -139,7 +139,7 @@ export function PathField({ path, onPath }: Pick<ChooseStepProps, 'path' | 'onPa
         onChange={(event) => onPath(event.target.value)}
       />
       <p className="quiet" id="new-path-help">
-        For example %PROGRAMFILES%\Contoso\* for everything in a folder. %PROGRAMFILES% covers both Program Files folders.
+        Example: %PROGRAMFILES%\Contoso\* covers that folder in both Program Files folders.
       </p>
     </div>
   );
@@ -160,7 +160,7 @@ function StoreApps({ storeApps, onStoreAppsChange, onPaste }: ChooseStepProps) {
     <>
       <div className="field">
         <CopyCommand title="List installed Store apps" text={LIST_APPS_COMMAND}>
-          <p>1. Open PowerShell on a PC that has the app, and run this. It copies a list of your Store apps.</p>
+          <p>1. On a PC that has the app, run this in PowerShell. It copies a list of your Store apps.</p>
         </CopyCommand>
       </div>
       <div className="field">
@@ -242,8 +242,8 @@ function ChoiceTable({ label, choices, visible, onChange }: ChoiceTableProps) {
       </table>
       {shown.length > MOST_ROWS && (
         <p className="quiet">
-          Only the first {MOST_ROWS.toLocaleString()} are listed. The other{' '}
-          {(shown.length - MOST_ROWS).toLocaleString()} are included too.
+          This table shows only the first {MOST_ROWS.toLocaleString()}. The other{' '}
+          {(shown.length - MOST_ROWS).toLocaleString()} are also included.
         </p>
       )}
     </div>

@@ -39,7 +39,7 @@ export function RuleDetails({ rule, type, editor, confirm, onSelect, onDelete, o
     const affectsRisk = change.action !== undefined || change.sid !== undefined || change.condition !== undefined;
     if (path !== null && affectsRisk && isRiskyAllow(next.action, next.sid, path)) {
       const agreed = await confirm({
-        title: 'This rule would be easy to get around',
+        title: 'This rule is easy to bypass',
         message: riskyAllowMessage(path),
         confirmText: 'Allow it anyway',
         danger: true,
@@ -84,7 +84,7 @@ export function RuleDetails({ rule, type, editor, confirm, onSelect, onDelete, o
             </button>
           </div>
           {!isKnownAccount(rule.sid) && (
-            <p className="quiet">This account is shown by its ID, because a browser can't look up its name.</p>
+            <p className="quiet">This is the account ID. A browser cannot find the name.</p>
           )}
         </div>
 
@@ -125,7 +125,7 @@ export function RuleDetails({ rule, type, editor, confirm, onSelect, onDelete, o
               </button>
             </>
           ) : (
-            <p className="quiet">AppLocker doesn't allow exceptions on file hash rules.</p>
+            <p className="quiet">AppLocker does not allow exceptions on file hash rules.</p>
           )}
         </div>
       </div>
@@ -177,7 +177,7 @@ function ConditionFields({ condition, type, onChange }: ConditionFieldsProps) {
         <Field
           label="Folder or file path"
           value={condition.path}
-          hint="End a folder with \* to include everything in it."
+          hint="To include all files in a folder, add \* to the end."
           check={findPathProblem}
           onCommit={(path) => onChange({ kind: 'path', path })}
         />
@@ -218,12 +218,12 @@ function ConditionFields({ condition, type, onChange }: ConditionFieldsProps) {
               </li>
             ))}
           </ul>
-          <p className="quiet">Matches these exact files. If a file is updated, it needs a new rule.</p>
+          <p className="quiet">Matches these exact files. Each update needs a new rule.</p>
         </div>
       );
 
     default:
-      return <p className="quiet">This app doesn't recognise what the rule matches. It's kept when you save.</p>;
+      return <p className="quiet">This app does not recognise this condition. The saved file keeps it.</p>;
   }
 }
 

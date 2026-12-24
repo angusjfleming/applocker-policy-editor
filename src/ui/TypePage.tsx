@@ -66,7 +66,7 @@ export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: Typ
         <div className={risks.length > 0 ? 'panel risk' : 'panel'}>
           {risks.length > 0 ? (
             <>
-              <h2>This could lock people out</h2>
+              <h2>This policy can lock people out</h2>
               <ul>
                 {risks.map((risk) => (
                   <li key={risk.message}>{risk.message}</li>
@@ -74,7 +74,7 @@ export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: Typ
               </ul>
             </>
           ) : (
-            <p>Start with Microsoft's default rules, which keep Windows and installed apps working.</p>
+            <p>The default rules keep Windows and installed apps working.</p>
           )}
           {missing.length > 0 && (
             <button type="button" className="primary" onClick={() => editor.addMissingDefaults(type)}>
@@ -86,27 +86,24 @@ export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: Typ
 
       {needsElevation && (
         <details className="panel notes">
-          <summary>Administrators' own {typePlural(type)} need to be run as administrator</summary>
+          <summary>Administrators must start {typePlural(type)} with Run as administrator</summary>
           <p>
-            Rules for Administrators don't cover {typePlural(type)} that an administrator starts normally. Those are
-            treated like anyone else's, so {type === 'Msi' ? 'unsigned installers' : 'scripts'} in Downloads, for
-            example, aren't covered by the default rules. To use a rule for Administrators, start them from a PowerShell
-            window opened with Run as administrator.
+            Rules for Administrators do not cover {typePlural(type)} that start normally, such as{' '}
+            {type === 'Msi' ? 'unsigned installers' : 'scripts'} in Downloads. Start them from a PowerShell window opened
+            with Run as administrator.
           </p>
         </details>
       )}
 
       {type === 'Dll' && effectOf(collection) !== 'off' && (
         <details className="panel notes">
-          <summary>DLL events can push program events out of the event log</summary>
+          <summary>DLL events can remove program events from the event log</summary>
           <p>
-            Programs and DLLs share one log. Programs load many DLLs, so a full log can lose its program events within
-            seconds, and checking it would miss them.
+            Programs and DLLs share one log. DLL events can fill it in seconds. The log then loses program events.
           </p>
           <CopyCommand title="Make the log bigger" text={ENLARGE_LOG_COMMAND}>
             <p>
-              Before you use this policy, make the log bigger on each PC. This raises its limit to 100 MB. Run it in
-              PowerShell as an administrator.
+              First, run this on each PC in PowerShell as an administrator. It sets the log limit to 100 MB.
             </p>
           </CopyCommand>
         </details>
@@ -132,8 +129,8 @@ export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: Typ
 
       {unrecognised > 0 && (
         <p className="panel">
-          {unrecognised === 1 ? "1 item here isn't" : `${unrecognised} items here aren't`} recognised by this app, so
-          you can't edit {unrecognised === 1 ? "it. It's" : "them. They're"} kept when you save.
+          This app does not recognise {unrecognised === 1 ? '1 item' : `${unrecognised} items`} here, so you cannot edit{' '}
+          {unrecognised === 1 ? 'it' : 'them'}. The saved file keeps {unrecognised === 1 ? 'it' : 'them'}.
         </p>
       )}
 

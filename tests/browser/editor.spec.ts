@@ -36,7 +36,7 @@ test('opens a policy, shows its rules and saves a copy', async ({ page }) => {
   await open(page, SAMPLE);
   await expect(page.getByRole('heading', { name: 'Programs' })).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(3);
-  await expect(page.getByText("1 item here isn't recognised")).toBeVisible();
+  await expect(page.getByText("does not recognise 1 item here")).toBeVisible();
   expect(await saved(page)).toContain('FutureRuleType');
   await expect(page.getByText('Downloaded sample-policy-edited.xml')).toBeVisible();
 });
@@ -44,7 +44,7 @@ test('opens a policy, shows its rules and saves a copy', async ({ page }) => {
 test('B4: a bad file is explained and leaves the open policy alone', async ({ page }) => {
   await open(page, SAMPLE);
   await open(page, { name: 'bad.xml', mimeType: 'text/xml', buffer: Buffer.from('<Something />') });
-  await expect(page.getByText("That file couldn't be opened. This is not an AppLocker policy.")).toBeVisible();
+  await expect(page.getByText("The file did not open. This is not an AppLocker policy.")).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(3);
 });
 
@@ -90,7 +90,7 @@ test('a box with a problem stops the save', async ({ page }) => {
   await page.getByRole('button', { name: 'Vendor X' }).click();
   await details(page).getByLabel('Lowest version').fill('two');
   await page.keyboard.press('Control+s');
-  await expect(page.getByText("The policy hasn't been saved.")).toBeVisible();
+  await expect(page.getByText("The policy is not saved.")).toBeVisible();
 });
 
 test('C3: risky and unsupported paths are caught', async ({ page }) => {
@@ -100,9 +100,9 @@ test('C3: risky and unsupported paths are caught', async ({ page }) => {
 
   await path.fill('%USERPROFILE%\\*');
   await path.press('Enter');
-  await expect(details(page).getByRole('alert')).toContainText("doesn't understand %USERPROFILE%");
+  await expect(details(page).getByRole('alert')).toContainText('does not understand %USERPROFILE%');
   await details(page).getByRole('button', { name: 'Use %OSDRIVE%\\Users\\*' }).click();
-  await expect(page.getByRole('dialog')).toContainText('easy to get around');
+  await expect(page.getByRole('dialog')).toContainText('easy to bypass');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(path).toHaveValue('%PROGRAMFILES%\\Tools\\*');
 
@@ -131,7 +131,7 @@ test('E1 and E11: lockout risks appear and default rules clear them', async ({ p
   const storeApps = page.getByRole('button', { name: /Store apps/ });
   await expect(storeApps).toContainText('Needs attention');
   await storeApps.click();
-  await expect(page.getByText('Every Store app would be blocked')).toBeVisible();
+  await expect(page.getByText('This policy blocks every Store app')).toBeVisible();
   await page.getByRole('button', { name: 'Add default rules' }).click();
   await expect(page.getByText('Needs attention')).toHaveCount(0);
 });
@@ -270,7 +270,7 @@ for (const theme of ['light', 'dark'] as const) {
     await check();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await page.getByLabel('Enabled').check({ force: true });
-    await expect(page.getByText('This could lock people out')).toBeVisible();
+    await expect(page.getByText('This policy can lock people out')).toBeVisible();
     await check();
   });
 }
@@ -292,13 +292,30 @@ test('diagnostic commands can be copied, with or without a policy open', async (
     navigator.clipboard.writeText = () => Promise.reject(new Error('refused'));
   });
   await page.getByRole('button', { name: 'Copy: Save the policy in effect' }).click();
-  await expect(page.getByText("It's selected, so press Ctrl+C.")).toBeVisible();
+  await expect(page.getByText('The command is selected, so press Ctrl+C.')).toBeVisible();
   expect(await page.evaluate(() => getSelection()?.toString())).toContain('Get-AppLockerPolicy -Effective');
 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await open(page, SAMPLE);
   await expect(page.getByRole('button', { name: 'Commands' })).toBeVisible();
+});
+
+test('About says who the site is from and links to the issues page, with or without a policy open', async ({ page }) => {
+  const about = page.getByRole('dialog', { name: 'About this site' });
+  for (const isOpen of [false, true]) {
+    if (isOpen) await page.getByRole('button', { name: 'Start a new policy' }).click();
+    await page.getByRole('button', { name: 'About' }).click();
+    await expect(about).toContainText('not affiliated with Microsoft');
+    const link = about.getByRole('link', { name: /Report a problem/ });
+    await expect(link).toHaveAttribute('href', 'https://github.com/angusjfleming/applocker-policy-editor/issues');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await page.evaluate(axe.source);
+    const problems = await page.evaluate(async () =>
+      (await (window as unknown as { axe: typeof axe }).axe.run()).violations.map((v) => v.id));
+    expect(problems).toEqual([]);
+    await about.getByRole('button', { name: 'Close' }).click();
+  }
 });
 
 test('F1: the chosen theme is remembered', async ({ page }) => {
@@ -394,7 +411,7 @@ test('a downloaded copy has a different name from the opened file', async ({ pag
 
 test('DLL rules warn about the event log only while they are in use', async ({ page }) => {
   await open(page, SAMPLE);
-  const warning = page.getByText('DLL events can push program events out of the event log');
+  const warning = page.getByText('DLL events can remove program events from the event log');
   await expect(warning).toHaveCount(0);
   await page.getByRole('button', { name: /^DLLs/ }).click();
   await expect(warning).toHaveCount(0);
@@ -409,14 +426,14 @@ test('DLL rules warn about the event log only while they are in use', async ({ p
 
 test('scripts and installers explain what Enabled does to PowerShell and administrators', async ({ page }) => {
   await page.getByRole('button', { name: 'Start a new policy' }).click();
-  const note = page.getByText(/^Administrators' own (scripts|installers) need to be run as administrator$/);
+  const note = page.getByText(/^Administrators must start (scripts|installers) with Run as administrator$/);
   await expect(note).toHaveCount(0);
   await page.getByRole('button', { name: /^Installers/ }).click();
   await expect(note).toBeVisible();
   await page.getByRole('button', { name: /^Scripts/ }).click();
   await expect(note).toBeVisible();
   await page.getByLabel('Enabled').check({ force: true });
-  await expect(page.getByText('they still run, but in Constrained Language Mode')).toBeVisible();
+  await expect(page.getByText('still run, but in Constrained Language Mode')).toBeVisible();
   await page.getByRole('button', { name: 'Remove default rules' }).click();
   await expect(note).toHaveCount(0);
 });

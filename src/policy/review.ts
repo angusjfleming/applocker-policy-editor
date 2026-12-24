@@ -37,7 +37,7 @@ export function findLockoutRisks(policy: PolicyDocument): LockoutRisk[] {
         .map((rule) => ({
           type: collection.type,
           enforcedBy: collection.type,
-          message: `Missing default rule: “${rule.name}”. Without it, things that Windows and people's apps need could be blocked.`,
+          message: `Missing default rule: “${rule.name}”. Without it, AppLocker can block files that Windows and apps need.`,
         })),
     );
 
@@ -48,7 +48,7 @@ export function findLockoutRisks(policy: PolicyDocument): LockoutRisk[] {
       type: 'Appx',
       enforcedBy: 'Exe',
       message:
-        'Every Store app would be blocked, because program rules are enforced and no rule allows Store apps.',
+        'This policy blocks every Store app. It enforces program rules, but no rule allows Store apps.',
     });
   }
 
@@ -120,8 +120,8 @@ function findConflicts(rules: Rule[]): RuleNote[] {
         notes.push({
           message:
             `“${ruleName(deny)}” (deny) and “${ruleName(allow)}” (allow) cover some of the same files. ` +
-            'AppLocker checks deny rules first, then allow rules, and blocks everything else, so the deny rule wins. ' +
-            'Deny rules are weaker than allow rules, because people can often get around them.',
+            'AppLocker checks deny rules first, then allow rules, and blocks everything else. Thus the deny rule wins. ' +
+            'Deny rules are weaker than allow rules, because people can often bypass them.',
           rule: deny,
           other: allow,
         });

@@ -27,22 +27,22 @@ export function MatchStep({ apps, matchBy, onMatchBy, scope, onScope, path, onPa
     {
       value: 'publisher',
       title: 'Publisher',
-      help: 'Recognises who signed it, so the rule keeps working after updates.',
+      help: 'Matches the signature. Continues to work after updates.',
       reason:
-        signed.length > 0 ? null : (only?.noPublisherReason ?? "None of these files contain a signature that can be used."),
+        signed.length > 0 ? null : (only?.noPublisherReason ?? 'These files have no signature that a rule can use.'),
     },
     {
       value: 'hash',
       title: 'File hash',
-      help: 'Recognises this exact file. Every update needs a new rule.',
-      reason: onlyStoreApps ? 'AppLocker only matches Store apps by their publisher.' : null,
+      help: 'Matches this exact file. Each update needs a new rule.',
+      reason: onlyStoreApps ? 'AppLocker matches Store apps only by publisher.' : null,
     },
     {
       value: 'path',
       title: 'Path',
-      help: 'Recognises where the file is kept. Only safe in folders that people cannot save files to.',
+      help: 'Matches the location. Use only folders where people cannot save files.',
       reason: onlyStoreApps
-        ? 'AppLocker only matches Store apps by their publisher.'
+        ? 'AppLocker matches Store apps only by publisher.'
         : only
           ? null
           : 'Choose one file at a time to use its path.',
@@ -52,7 +52,7 @@ export function MatchStep({ apps, matchBy, onMatchBy, scope, onScope, path, onPa
   return (
     <>
       <fieldset className="options">
-        <legend className="visually-hidden">Recognise it by</legend>
+        <legend className="visually-hidden">Match it by</legend>
         {options.map((option) => (
           <label key={option.value} className={option.reason ? 'unavailable' : undefined}>
             <input
@@ -89,26 +89,25 @@ export function MatchStep({ apps, matchBy, onMatchBy, scope, onScope, path, onPa
           </fieldset>
           {!only && unsigned > 0 && (
             <p className="field">
-              {unsigned === 1 ? "1 file isn't signed, so it" : `${unsigned} files aren't signed, so they`} will be
-              matched by file hash.
+              {unsigned === 1 ? '1 file is not signed, so its rule uses' : `${unsigned} files are not signed, so their rules use`}{' '}
+              the file hash.
             </p>
           )}
           {!only && lacking > 0 && (
             <p className="field">
-              {lacking === 1 ? "1 signed file doesn't" : `${lacking} signed files don't`} give the{' '}
-              {scope === 'product' ? 'product name' : 'product and file name'} this needs, so{' '}
-              {lacking === 1 ? 'it' : 'they'} will be matched by file hash.
+              {lacking === 1 ? '1 signed file does' : `${lacking} signed files do`} not give the{' '}
+              {scope === 'product' ? 'product name' : 'product and file name'}, so{' '}
+              {lacking === 1 ? 'its rule uses' : 'their rules use'} the file hash.
             </p>
           )}
           {only?.publisher && !canUsePublisher(only, 'product') && (
             <p className="field">
-              This file doesn't give a product name, so a publisher rule can only cover everything from{' '}
-              {organisationName(only.publisher.publisher)}. To cover just this file, use its hash.
+              This file gives no product name. A publisher rule can only cover everything from{' '}
+              {organisationName(only.publisher.publisher)}. To cover only this file, use its hash.
             </p>
           )}
           <p className="quiet field">
-            This page reads the publisher but can't check whether Windows trusts the signature. The rule only works if it
-            does.
+            The rule needs a signature that Windows trusts. This page cannot check that.
           </p>
         </>
       )}
@@ -128,7 +127,7 @@ export function MatchStep({ apps, matchBy, onMatchBy, scope, onScope, path, onPa
       )}
       {matchBy === 'path' && (
         <>
-          <p className="field">A browser can't see which folder {only?.name} came from, so enter where it's kept.</p>
+          <p className="field">A browser cannot see the folder of {only?.name}. Enter its path.</p>
           <PathField path={path} onPath={onPath} />
         </>
       )}

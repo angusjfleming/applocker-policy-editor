@@ -82,5 +82,5 @@ function explain(error: unknown): string {
   // Reading outside the file means that a size or position inside it is wrong.
   return error instanceof RangeError
     ? 'This file is damaged or incomplete.'
-    : "The browser couldn't read this file. It may be open in another app, moved or protected.";
+    : 'The browser cannot read this file. Make sure that it is not open, moved or protected.';
 }
