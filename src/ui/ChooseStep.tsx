@@ -1,6 +1,6 @@
 import { FileUp, FolderSearch } from 'lucide-react';
 import { type ChangeEvent, useRef, useState } from 'react';
-import { CopyCommand } from 'util-kit';
+import { CopyCommand } from 'util-styleguide';
 import { droppedFiles, type FoundFile, listFiles } from '../apps/collect';
 import { LIST_APPS_COMMAND } from '../apps/storeApps';
 import { fileTypes, organisationName, typeTitle } from '../policy/names';

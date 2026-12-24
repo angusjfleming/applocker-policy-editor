@@ -1,7 +1,7 @@
 import { FilePlus2, FolderOpen, ListChecks, Redo2, Save, SaveAll, Terminal, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { Dialog, ThemePicker } from 'util-kit';
+import { Dialog, ThemePicker } from 'util-styleguide';
 import { PolicyEditor } from '../policy/editor';
 import { droppedFiles } from '../apps/collect';
 import { EventLogError } from '../policy/events';

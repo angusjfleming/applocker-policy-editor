@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dialog, type FieldProblem } from 'util-kit';
+import { Dialog, type FieldProblem } from 'util-styleguide';
 import { type AppFile, fromStoreApp, typeForName } from '../apps/appFile';
 import { type FoundFile, listFiles, readFiles, type ReadResult } from '../apps/collect';
 import { AppFileError } from '../apps/source';

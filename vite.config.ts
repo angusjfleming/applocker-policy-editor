@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { contentSecurityPolicy } from 'util-kit/vite';
+import { contentSecurityPolicy } from 'util-styleguide/vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { defineConfig } from 'vitest/config';
 

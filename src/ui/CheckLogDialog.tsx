@@ -1,4 +1,4 @@
-import { CopyCommand, Dialog } from 'util-kit';
+import { CopyCommand, Dialog } from 'util-styleguide';
 import { EXPORT_EVENTS } from './commands';
 
 /** Says what checking an event log does, and how to get one, before asking for the file. */

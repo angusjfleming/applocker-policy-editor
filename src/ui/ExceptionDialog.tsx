@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog, type FieldProblem } from 'util-kit';
+import { Dialog, type FieldProblem } from 'util-styleguide';
 import { type Condition, publisherCondition } from '../policy/conditions';
 import { findPathProblem } from '../policy/paths';
 import { checkVersions } from './checks';

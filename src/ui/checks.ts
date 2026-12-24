@@ -1,4 +1,4 @@
-import type { FieldProblem } from 'util-kit';
+import type { FieldProblem } from 'util-styleguide';
 import type { PublisherCondition } from '../policy/conditions';
 import { ADMINISTRATORS } from '../policy/defaults';
 import { compareVersions, isValidVersion, parseVersion } from '../policy/coverage';

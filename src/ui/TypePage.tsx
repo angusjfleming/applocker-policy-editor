@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CopyCommand } from 'util-kit';
+import { CopyCommand } from 'util-styleguide';
 import { ADMINISTRATORS, missingDefaults } from '../policy/defaults';
 import type { PolicyEditor } from '../policy/editor';
 import { explainMode, modeName, typePlural, typeTitle } from '../policy/names';

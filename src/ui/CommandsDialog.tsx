@@ -1,4 +1,4 @@
-import { CopyCommand, Dialog } from 'util-kit';
+import { CopyCommand, Dialog } from 'util-styleguide';
 import { COMMAND_GROUPS } from './commands';
 
 export function CommandsDialog({ onClose }: { onClose: () => void }) {

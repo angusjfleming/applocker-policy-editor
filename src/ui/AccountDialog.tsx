@@ -1,4 +1,4 @@
-import { Dialog } from 'util-kit';
+import { Dialog } from 'util-styleguide';
 import { AccountFields, useAccountChoice } from './AccountFields';
 
 interface AccountDialogProps {

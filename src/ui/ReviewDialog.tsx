@@ -1,6 +1,6 @@
 import { Ban, Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dialog } from 'util-kit';
+import { Dialog } from 'util-styleguide';
 import { accountName } from '../policy/accounts';
 import type { TypeChanges } from '../policy/changes';
 import { isDefaultRule } from '../policy/defaults';

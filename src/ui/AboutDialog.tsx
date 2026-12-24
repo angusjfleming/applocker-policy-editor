@@ -1,4 +1,4 @@
-import { Dialog } from 'util-kit';
+import { Dialog } from 'util-styleguide';
 
 const ISSUES = 'https://github.com/angusjfleming/applocker-policy-editor/issues';
 
