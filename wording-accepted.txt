@@ -1,0 +1,5 @@
+'<Events>', ('EXE and DLL', 'MSI and Script', 'Packaged app-Execution', 'Packaged app-Deployment' | ForEach-Object { Get-WinEvent -LogName "Microsoft-Windows-AppLocker/$_" } | ForEach-Object { $_.ToXml() }), '</Events>' | ForEach-Object { $_ } | Set-Content -Encoding UTF8 "$HOME\Downloads\applocker-events.xml"
+Can't tell
+Get-WinEvent -MaxEvents 5 -FilterHashtable @{ LogName = 'Microsoft-Windows-AppLocker/EXE and DLL'; Id = 8000, 8001 } | Format-List TimeCreated, Id, Message
+The export of this log lost some characters, such as ®. Apps that need them show “Can't tell”. To prevent this, open the .evtx file.
+The log does not show this. Your answers can replace “Can't tell” results.
