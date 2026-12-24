@@ -1,6 +1,6 @@
 import { Dialog } from 'util-styleguide';
 
-const ISSUES = 'https://github.com/angusjfleming/applocker-policy-editor/issues';
+const NEW_ISSUE = 'https://github.com/angusjfleming/applocker-policy-editor/issues/new';
 
 export function AboutDialog({ onClose }: { onClose: () => void }) {
   return (
@@ -15,10 +15,12 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         </p>
         <p>
           {/* A new tab, so that nobody loses unsaved changes. */}
-          <a href={ISSUES} target="_blank" rel="noreferrer">
-            Report a problem or suggest a change on GitHub
+          <a href={NEW_ISSUE} target="_blank" rel="noreferrer">
+            Create an issue on GitHub
           </a>
-          . That page is public, so do not post private details from your policy.
+          <br />
+          Use an issue to report a problem or suggest a change. Issues are public, so do not include private details from
+          your policy.
         </p>
       </div>
     </Dialog>
