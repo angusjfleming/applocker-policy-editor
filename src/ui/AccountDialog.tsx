@@ -1,5 +1,5 @@
+import { Dialog } from 'util-styleguide';
 import { AccountFields, useAccountChoice } from './AccountFields';
-import { Dialog } from './Dialog';
 
 interface AccountDialogProps {
   current: string;

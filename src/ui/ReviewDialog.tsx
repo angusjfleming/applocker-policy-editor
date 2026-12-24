@@ -1,5 +1,6 @@
 import { Ban, Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Dialog } from 'util-styleguide';
 import { accountName } from '../policy/accounts';
 import type { TypeChanges } from '../policy/changes';
 import { isDefaultRule } from '../policy/defaults';
@@ -7,7 +8,6 @@ import type { PolicyEditor } from '../policy/editor';
 import { describeCondition, explainMode, modeName, ruleName, typeTitle } from '../policy/names';
 import { KNOWN_TYPES, type Rule } from '../policy/policy';
 import type { LockoutRisk } from '../policy/review';
-import { Dialog } from './Dialog';
 import { effectOf, TypeIcon } from './icons';
 
 const SHOWN_AT_FIRST = 100;

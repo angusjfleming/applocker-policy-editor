@@ -1,9 +1,8 @@
 import { useState } from 'react';
+import { Dialog, type FieldProblem } from 'util-styleguide';
 import { type Condition, publisherCondition } from '../policy/conditions';
 import { findPathProblem } from '../policy/paths';
 import { checkVersions } from './checks';
-import { Dialog } from './Dialog';
-import type { FieldProblem } from './Field';
 
 interface ExceptionDialogProps {
   /** Store apps can only be matched by publisher. */
