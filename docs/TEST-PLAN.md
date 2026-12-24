@@ -1,6 +1,6 @@
 # AppLocker Policy Editor: acceptance test plan
 
-This plan defines how we judge that the app works. The web version comes first. The Windows app, which can read and apply a PC's live policy, comes later, and its tests are kept in section 6. Angus approves any change to the tests or thresholds.
+This plan defines how we judge that the app works. The web version comes first. The Windows app, which can read and apply a PC's live policy, comes later, and its tests are kept in section 6. The repository owner approves any change to the tests or thresholds.
 
 ---
 
