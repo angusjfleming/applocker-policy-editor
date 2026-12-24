@@ -38,6 +38,11 @@
   visibility: hidden;
 }
 
+/* Half the height of the hidden line, so that the name alone lines up with the buttons. */
+.file-name:has(.unsaved.hidden) {
+  transform: translateY(0.48rem);
+}
+
 .message.starting {
   background: var(--panel);
   border-bottom: 1px solid var(--line);
