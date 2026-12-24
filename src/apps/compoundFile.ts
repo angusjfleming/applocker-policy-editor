@@ -23,7 +23,7 @@ export class CompoundFile {
   ) {}
 
   static async open(source: Source): Promise<CompoundFile> {
-    const damaged = new AppFileError("This isn't a Windows Installer package, although its name says it is.");
+    const damaged = new AppFileError('This is not a Windows Installer package, but its name says that it is.');
     if (source.size < 512) {
       throw damaged;
     }

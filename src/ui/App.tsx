@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { PolicyEditor } from '../policy/editor';
 import { droppedFiles } from '../apps/collect';
 import { EventLogError } from '../policy/events';
-import { modeName, ruleName, typeTitle } from '../policy/names';
+import { fileTypes, modeName, ruleName, typeTitle } from '../policy/names';
 import { allRules, createStartingPolicy } from '../policy/newPolicy';
 import { KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../policy/policy';
 import type { Memberships } from '../policy/replay';
@@ -80,7 +80,7 @@ export function App() {
       const reason =
         error instanceof PolicyFormatError || error instanceof EventLogError
           ? error.message
-          : 'The browser could not use the file. It may be in use, moved or read-only. Check it and try again.';
+          : 'The browser cannot use the file. Make sure that it is not open, moved or read-only. Then try again.';
       setMessage({ text: `${failure} ${reason}`, isProblem: true });
     }
   }, []);
@@ -99,7 +99,7 @@ export function App() {
       !unsaved ||
       (await confirm({
         title: 'Discard unsaved changes?',
-        message: `Your changes to ${file?.name} haven't been saved.`,
+        message: `Your changes to ${file?.name} are not saved.`,
         confirmText: 'Discard changes',
         danger: true,
       })),
@@ -108,7 +108,7 @@ export function App() {
 
   const open = useCallback(
     () =>
-      attempt("That file couldn't be opened.", async () => {
+      attempt('The file did not open.', async () => {
         if (await mayDiscard()) {
           const opened = await pickPolicy();
           if (opened) show(opened);
@@ -119,7 +119,7 @@ export function App() {
 
   const openDropped = useCallback(
     (dropped: File) =>
-      attempt("That file couldn't be opened.", async () => {
+      attempt('The file did not open.', async () => {
         const opened = await readPolicy(dropped);
         if (await mayDiscard()) show(opened);
       }),
@@ -127,7 +127,7 @@ export function App() {
   );
 
   const checkLog = () =>
-    attempt("That event log couldn't be checked.", async () => {
+    attempt('The event log check failed.', async () => {
       const opened = await pickEventLog();
       if (opened) {
         setLog(opened);
@@ -149,7 +149,7 @@ export function App() {
     flushSync(() => focused?.blur());
     if (isAsking.current) return;
     if (document.querySelector('.details [aria-invalid="true"]')) {
-      setMessage({ text: "The policy hasn't been saved. Fix the highlighted box first.", isProblem: true });
+      setMessage({ text: 'The policy is not saved. Correct the highlighted box first.', isProblem: true });
       return;
     }
     // Closing the review puts the keyboard back where it was.
@@ -160,7 +160,7 @@ export function App() {
 
   const save = useCallback(
     (asNew: boolean) =>
-      attempt("The policy couldn't be saved.", async () => {
+      attempt('The policy did not save.', async () => {
         setReview(null);
         if (!file) return;
         const saved = await savePolicy(file.editor.policy.toXml(), file.saveAs, asNew ? null : file.handle);
@@ -226,13 +226,13 @@ export function App() {
   const deleteRule = async (rule: Rule) => {
     const agreed = await confirm({
       title: 'Delete this rule?',
-      message: `“${ruleName(rule)}” will be removed. You can undo this.`,
+      message: `This deletes “${ruleName(rule)}”. You can undo it.`,
       confirmText: 'Delete rule',
       danger: true,
     });
     if (agreed) {
       editor?.deleteRule(rule);
-      setMessage({ text: `Deleted “${ruleName(rule)}”. Press Undo to bring it back.`, isProblem: false });
+      setMessage({ text: `Deleted “${ruleName(rule)}”. To restore it, press Undo.`, isProblem: false });
       document.getElementById('search')?.focus();
     }
   };
@@ -338,8 +338,8 @@ export function App() {
       {editor && removableDefaults.length > 0 && (
         <section className="message starting" aria-label="Default rules">
           <span>
-            This new policy starts with Microsoft's default rules, which keep Windows and installed apps working. They
-            are in Audit only, so nothing is blocked yet.
+            Microsoft's default rules are included. They keep Windows and installed apps working. New policies start in
+            Audit only, which blocks nothing.
           </span>
           <span className="message-actions">
             <button
@@ -379,6 +379,7 @@ export function App() {
                       <span className="type-name">{typeTitle(option)}</span>
                       <span className="type-count">{collection?.rules.length ?? 0}</span>
                       <span className="quiet">{modeName(collection?.mode ?? 'NotConfigured')}</span>
+                      {fileTypes(option) && <span className="quiet type-files">{fileTypes(option)}</span>}
                       {risks.some((risk) => risk.type === option) && <span className="attention">Needs attention</span>}
                     </button>
                   </li>
@@ -443,7 +444,7 @@ export function App() {
             />
           ) : (
             <section className="details placeholder" aria-label="Rule details">
-              <p className="quiet">Choose a rule to see and change its details.</p>
+              <p className="quiet">Choose a rule to edit it.</p>
             </section>
           )}
         </div>
@@ -460,7 +461,7 @@ export function App() {
           <div className="start-options">
             <section>
               <h2>No policy yet?</h2>
-              <p>A new policy includes Microsoft's default rules, which keep Windows and installed apps working.</p>
+              <p>Start with Microsoft's default rules. They keep Windows and installed apps working.</p>
               <button type="button" onClick={startNew}>
                 <FilePlus2 size={16} aria-hidden />
                 Start a new policy
@@ -468,10 +469,10 @@ export function App() {
             </section>
             <section>
               <h2>Get this PC's policy as a file</h2>
-              <p>Right-click PowerShell in the Start menu, choose Run as administrator, and run:</p>
+              <p>Open PowerShell with Run as administrator, then run:</p>
               <code className="command">Get-AppLockerPolicy -Local -Xml | Out-File "$HOME\Downloads\applocker.xml"</code>
             </section>
-            <p className="quiet">Your files stay on this PC. This page doesn't send them anywhere.</p>
+            <p className="quiet">Your files stay on this PC. This page sends nothing.</p>
           </div>
         </main>
       )}

@@ -84,30 +84,29 @@ export function LogPage(props: LogPageProps) {
         </button>
       </div>
       <p className="log-about">
-        {opened.name} records {plural(log.apps.length, 'app')} running between {formatTime(log.first)} and{' '}
-        {formatTime(log.last)}. Results show what this policy would do with each one once its rules are enforced. Apps
-        that didn't run in that time aren't covered.
+        {opened.name}: {plural(log.apps.length, 'app')} from {formatTime(log.first)} to {formatTime(log.last)}. The
+        results show what this policy does after you enforce it. They do not include apps that did not run in that time.
       </p>
       <p className="log-about">
-        Windows overwrites the oldest events when a log is full
-        {hasDlls && ', and recording DLLs can fill one within seconds'}. Check that each log goes back far enough:{' '}
+        A full log loses its oldest events
+        {hasDlls && ', and DLL events can fill it in seconds'}. Check that each log goes back far enough:{' '}
         {[...log.logs].map(([name, start]) => `${name} starts ${formatTime(start)}`).join('; ')}.
       </p>
       {log.unreadableCount > 0 && (
         <p className="panel">
-          {plural(log.unreadableCount, 'part')} of this log couldn't be read because the file is damaged, so some apps
-          may be missing.
+          This page cannot read {plural(log.unreadableCount, 'part')} of this log because the file is damaged. Some apps
+          can be missing.
         </p>
       )}
       {log.hasLostCharacters && (
         <p className="panel">
-          Some characters, such as ®, were lost when this log was exported. Apps that depend on them show as Can't tell.
-          To avoid this, use “Export the AppLocker events as XML” under Commands, or open the .evtx file.
+          The export of this log lost some characters, such as ®. Apps that need them show “Can't tell”. To prevent this,
+          open the .evtx file.
         </p>
       )}
       {notEnforced.length > 0 && (
         <p className="panel">
-          Rules for {listOf(notEnforced)} are in Audit only, so nothing below is blocked until you choose Enabled.
+          The mode for {listOf(notEnforced)} is Audit only. Windows does not block them until you choose Enabled.
         </p>
       )}
 
@@ -211,7 +210,7 @@ export function LogPage(props: LogPageProps) {
       <p className="quiet log-coverage">
         Based on {plural(log.checkedCount, 'event')}.
         {log.skippedCount > 0 &&
-          ` ${plural(log.skippedCount, 'other AppLocker event')} skipped, because they don't record an app being allowed or blocked by a rule.`}
+          ` ${plural(log.skippedCount, 'other AppLocker event')} skipped (no rule decision).`}
         {missingLogs.length > 0 && ` Nothing to check from these logs: ${listOf(missingLogs)}.`}
       </p>
     </div>
@@ -244,7 +243,7 @@ function Groups({ editor, apps, memberships, onChange }: GroupsProps) {
   return (
     <section className="panel groups" aria-label="Groups">
       <h2>Which groups are these users in?</h2>
-      <p>The log doesn't say. Results that depend on it show “Can't tell” until you choose.</p>
+      <p>The log does not show this. Your answers can replace “Can't tell” results.</p>
       <ul>
         {users.flatMap((user) =>
           accounts

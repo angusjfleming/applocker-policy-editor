@@ -1,12 +1,16 @@
 import type { Condition, PublisherCondition } from './conditions';
 import type { Rule } from './policy';
 
-const TYPE_NAMES: Record<string, { title: string; plural: string }> = {
-  Exe: { title: 'Programs', plural: 'programs' },
-  Msi: { title: 'Installers', plural: 'installers' },
-  Script: { title: 'Scripts', plural: 'scripts' },
-  Appx: { title: 'Store apps', plural: 'Store apps' },
-  Dll: { title: 'DLLs (advanced)', plural: 'DLLs' },
+/**
+ * The file types are the ones Microsoft lists for each rule collection:
+ * https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/working-with-applocker-rules#rule-collections
+ */
+const TYPE_NAMES: Record<string, { title: string; plural: string; fileTypes: string }> = {
+  Exe: { title: 'Programs', plural: 'programs', fileTypes: '.exe, .com' },
+  Msi: { title: 'Installers', plural: 'installers', fileTypes: '.msi, .msp, .mst' },
+  Script: { title: 'Scripts', plural: 'scripts', fileTypes: '.ps1, .bat, .cmd, .vbs, .js' },
+  Appx: { title: 'Store apps', plural: 'Store apps', fileTypes: '.appx, .msix' },
+  Dll: { title: 'DLLs (advanced)', plural: 'DLLs', fileTypes: '.dll, .ocx' },
 };
 
 export function typeTitle(type: string): string {
@@ -15,6 +19,11 @@ export function typeTitle(type: string): string {
 
 export function typePlural(type: string): string {
   return TYPE_NAMES[type]?.plural ?? `${type} files`;
+}
+
+/** The file types a rule type covers, such as ".exe, .com". Null for a rule type this app doesn't know. */
+export function fileTypes(type: string): string | null {
+  return TYPE_NAMES[type]?.fileTypes ?? null;
 }
 
 export function modeName(mode: string): string {
@@ -34,19 +43,19 @@ export function modeName(mode: string): string {
 export function explainMode(mode: string, type: string, ruleCount: number): string {
   const files = typePlural(type);
   if (mode === 'AuditOnly') {
-    return `Nothing is blocked. Windows records which ${files} the rules would have blocked.`;
+    return `Nothing is blocked. The event log shows the ${files} that Enabled mode blocks.`;
   }
   if (mode === 'Enabled') {
     if (type === 'Script') {
       // Windows records PowerShell scripts as blocked all the same:
       // https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/script-rules-in-applocker
-      return 'Windows blocks scripts that no rule allows. PowerShell scripts (.ps1) are only partly blocked: they still run, but in Constrained Language Mode.';
+      return 'Windows blocks scripts that no rule allows. Blocked PowerShell scripts (.ps1) still run, but in Constrained Language Mode.';
     }
     return `Windows blocks ${files} that no rule allows.`;
   }
   return ruleCount > 0
-    ? `Despite the name, Windows still enforces these rules, unless another policy says otherwise. Choose Audit only or Enabled to be clear.`
-    : `There are no rules, so Windows doesn't restrict ${files} here.`;
+    ? 'Windows still enforces these rules, unless a different policy sets the mode. Choose Audit only or Enabled.'
+    : `There are no rules, so this policy does not restrict ${files}.`;
 }
 
 export function ruleName(rule: Rule): string {
@@ -75,7 +84,7 @@ export function describeCondition(condition: Condition | null): string {
     case 'hash':
       return condition.hashes.length === 1 ? condition.hashes[0]!.fileName : `${condition.hashes.length} files`;
     default:
-      return "Something this app doesn't recognise";
+      return 'Not recognised by this app';
   }
 }
 

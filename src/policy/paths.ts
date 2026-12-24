@@ -44,7 +44,7 @@ export function findPathProblem(path: string): PathProblem | null {
 
     const replacement = REPLACEMENTS[name];
     return {
-      message: `AppLocker doesn't understand ${variable}, so this rule would never match anything.`,
+      message: `AppLocker does not understand ${variable}, so this rule never matches anything.`,
       suggestion: PER_USER.has(name)
         ? '%OSDRIVE%\\Users\\*'
         : replacement !== undefined

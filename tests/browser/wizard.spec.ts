@@ -32,7 +32,7 @@ test('D1 and C1: a publisher rule for a group takes three steps, with no XML in 
   await next(page);
   await expect(wizard(page)).toContainText('Step 2 of 3');
   await expect(wizard(page)).toContainText('O=CONTOSO, LTD, L=LONDON, S=GREATER LONDON, C=GB');
-  await expect(wizard(page)).toContainText("can't check whether Windows trusts the signature");
+  await expect(wizard(page)).toContainText('needs a signature that Windows trusts. This page cannot check that.');
   await expect(wizard(page).getByLabel('CONTOSOTOOL.EXE, version 2.5.1.300 or later')).toBeChecked();
   await next(page);
   await expect(wizard(page)).toContainText('Step 3 of 3');
@@ -52,7 +52,7 @@ test('C2 and C6: an unsigned program can only use its hash or path, and says why
   await choose(page, 'unsigned.exe');
   await next(page);
   await expect(wizard(page).getByRole('radio', { name: /Publisher/ })).toBeDisabled();
-  await expect(wizard(page).getByText("This file doesn't contain a signature.")).toBeVisible();
+  await expect(wizard(page).getByText('This file contains no signature.')).toBeVisible();
   await expect(wizard(page).getByRole('radio', { name: /File hash/ })).toBeChecked();
   await next(page);
   await wizard(page).getByRole('button', { name: 'Add rule' }).click();
@@ -67,7 +67,7 @@ test('C3: a risky path needs confirming, and paths AppLocker ignores are refused
   for (const refused of ['%USERPROFILE%\\*', '%TEMP%\\*']) {
     await path.fill(refused);
     await next(page);
-    await expect(wizard(page).getByRole('alert')).toContainText("doesn't understand");
+    await expect(wizard(page).getByRole('alert')).toContainText('does not understand');
   }
   await path.fill('"C:\\Tools"');
   await next(page);
@@ -79,7 +79,7 @@ test('C3: a risky path needs confirming, and paths AppLocker ignores are refused
   await next(page);
   await expect(wizard(page)).toContainText('Step 2 of 2');
   await wizard(page).getByRole('button', { name: 'Add rule' }).click();
-  const warning = page.getByRole('dialog', { name: 'This rule would be easy to get around' });
+  const warning = page.getByRole('dialog', { name: 'This rule is easy to bypass' });
   await warning.getByRole('button', { name: 'Cancel' }).click();
   await expect(wizard(page)).toBeVisible();
   await wizard(page).getByRole('button', { name: 'Add rule' }).click();
@@ -90,11 +90,11 @@ test('C3: a risky path needs confirming, and paths AppLocker ignores are refused
 test('C4: several files get rules of the right types in one go', async ({ page }) => {
   await choose(page, 'signed.msi', 'signed.dll', 'signed.exe', 'signed.ps1', 'unsigned.ps1', 'unsigned.msix');
   await expect(wizard(page).getByText('5 of 6 files chosen')).toBeVisible();
-  await expect(wizard(page)).toContainText("This package isn't signed");
+  await expect(wizard(page)).toContainText('This package is not signed');
   await next(page);
-  await expect(wizard(page)).toContainText("1 file isn't signed, so it will be matched by file hash.");
+  await expect(wizard(page)).toContainText('1 file is not signed, so its rule uses the file hash.');
   await next(page);
-  await expect(wizard(page)).toContainText('DLLs (advanced) has no rules yet, so the mode will be set to Audit only.');
+  await expect(wizard(page)).toContainText('This sets DLLs (advanced) to Audit only.');
   await wizard(page).getByRole('button', { name: 'Add 5 rules' }).click();
   await expect(page.getByText('Added 5 rules. DLLs (advanced) is now in Audit only.')).toBeVisible();
   const counts = page.getByRole('navigation').locator('.type-count');
@@ -104,7 +104,7 @@ test('C4: several files get rules of the right types in one go', async ({ page }
 test('files without enough details for the chosen scope use their hash, never the whole publisher', async ({ page }) => {
   await choose(page, 'signed.exe', 'signed-no-version.exe', 'signed.ps1');
   await next(page);
-  const note = "2 signed files don't give the product";
+  const note = '2 signed files do not give the product';
   await expect(wizard(page)).toContainText(note);
   await wizard(page).getByLabel('Only these files, any version').check();
   await expect(wizard(page)).toContainText(note);
@@ -141,7 +141,7 @@ test('C5: Store app rules come from a package or a pasted list, by publisher onl
   ];
   const paste = wizard(page).getByLabel('Paste the list here');
   await paste.fill('nonsense');
-  await expect(wizard(page).getByRole('alert')).toContainText("isn't what the command copies");
+  await expect(wizard(page).getByRole('alert')).toContainText('is not what the command copies');
   await paste.fill(JSON.stringify(list));
   await wizard(page).getByLabel('Choose the apps').fill('fabrikam');
   await expect(wizard(page).locator('tbody tr')).toHaveCount(1);
@@ -171,7 +171,7 @@ test('C7: a folder of 500 mixed files is scanned within 60 seconds', async ({ pa
   const rows = wizard(page).locator('tbody tr');
   await expect(rows).toHaveCount(500);
   await expect(rows.first()).toContainText('CONTOSO, LTD');
-  await expect(rows.last()).toContainText("AppLocker doesn't check this kind of file.");
+  await expect(rows.last()).toContainText('AppLocker does not check this type of file.');
 });
 
 test('apps dropped on the main window start the wizard', async ({ page }) => {

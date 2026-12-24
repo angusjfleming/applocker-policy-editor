@@ -60,15 +60,14 @@ export function AccountFields({ legend, hideLegend, account }: AccountFieldsProp
             }}
           />
           <p className="quiet" id="account-help">
-            A browser can't look up accounts. To find an ID, run this in PowerShell, with the account's name in place of
-            NAME:
+            A browser cannot find account IDs. Replace NAME with the account name, then run this in PowerShell:
           </p>
           <code className="command">
             ([Security.Principal.NTAccount]'NAME').Translate([Security.Principal.SecurityIdentifier]).Value
           </code>
           {problem && (
             <p className="problem" role="alert">
-              That isn't a security ID. It should look like S-1-5-32-545.
+              This is not a security ID. Example: S-1-5-32-545.
             </p>
           )}
         </div>

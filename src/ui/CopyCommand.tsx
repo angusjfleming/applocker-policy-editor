@@ -38,7 +38,7 @@ export function CopyCommand({ title, text, children }: CopyCommandProps) {
       </code>
       <p role="status" className="quiet">
         {result === 'copied' && 'Copied'}
-        {result === 'selected' && "The browser couldn't copy it. It's selected, so press Ctrl+C."}
+        {result === 'selected' && 'The browser did not copy it. The command is selected, so press Ctrl+C.'}
       </p>
     </>
   );

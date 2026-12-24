@@ -47,9 +47,9 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
     >
       <p ref={summary} tabIndex={-1} className="review-summary">
         {risks.length > 0
-          ? "This policy can't be saved yet, because it could lock people out."
+          ? 'You cannot save this policy yet. It can lock people out.'
           : idProblems.length > 0
-            ? "This policy can't be saved yet, because Windows would reject it."
+            ? 'You cannot save this policy yet. Windows rejects policies with incorrect rule IDs.'
             : summarise(changes)}
       </p>
 
@@ -61,7 +61,7 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
             {idProblems.length === 1
               ? `${nameWithType(idProblems[0]!)} has an ID that is missing, invalid or used by another rule.`
               : `${idProblems.length.toLocaleString('en-GB')} rules have IDs that are missing, invalid or used by another rule. The first is ${nameWithType(idProblems[0]!)}.`}{' '}
-            A new ID doesn't change what a rule does.
+            A new ID does not change what a rule does.
           </p>
           <div className="review-fixes">
             <button type="button" className="primary" onClick={() => fix(() => editor.replaceIds(idProblems))}>
@@ -145,8 +145,8 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
 
       {missing.length > 0 && (
         <p className="quiet review-note">
-          The file you opened doesn't mention {listTypes(missing)}. The saved file lists{' '}
-          {missing.length === 1 ? 'it' : 'them'} as empty, so replacing a PC's policy with it clears any old rules of{' '}
+          The opened file does not include {listTypes(missing)}. The saved file lists{' '}
+          {missing.length === 1 ? 'it' : 'them'} as empty. If it replaces the policy on a PC, it clears old rules of{' '}
           {missing.length === 1 ? 'that type' : 'those types'}.
         </p>
       )}
@@ -194,7 +194,7 @@ function nameWithType(rule: Rule): string {
 
 function summarise(changes: TypeChanges[]): string {
   if (changes.length === 0) {
-    return 'No rules or modes have changed since this policy was opened or last saved.';
+    return 'There are no changes since you last opened or saved this policy.';
   }
   const count = (key: 'added' | 'changed' | 'removed') =>
     changes.reduce((total, change) => total + change[key].length, 0);
@@ -203,7 +203,7 @@ function summarise(changes: TypeChanges[]): string {
     .map((key) => `${count(key).toLocaleString('en-GB')} ${count(key) === 1 ? 'rule' : 'rules'} ${key}`);
   const modes = changes.filter((change) => change.mode).length;
   if (modes > 0) parts.push(`${modes} ${modes === 1 ? 'mode' : 'modes'} changed`);
-  return `${parts.join(', ')}. Nothing is saved until you press Save policy.`;
+  return `${parts.join(', ')}. To save, press Save policy.`;
 }
 
 function listTypes(types: readonly string[]): string {

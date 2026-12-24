@@ -75,7 +75,7 @@ test('reads an .evtx file and says when part of it is damaged', async ({ page })
   file[0x11000 + 0x300]! ^= 1;
   await open(file);
   await expect(page.locator('tbody strong')).toHaveText(['ONE.EXE']);
-  await expect(page.getByText("1 part of this log couldn't be read")).toBeVisible();
+  await expect(page.getByText('cannot read 1 part of this log')).toBeVisible();
 });
 
 test('says that PowerShell still runs the scripts AppLocker blocks', async ({ page }) => {
@@ -96,9 +96,9 @@ test('says that PowerShell still runs the scripts AppLocker blocks', async ({ pa
 
 test('says when an export lost characters', async ({ page }) => {
   await check(page, LOG);
-  await expect(page.getByText('were lost when this log was exported')).toHaveCount(0);
+  await expect(page.getByText('The export of this log lost some characters')).toHaveCount(0);
   await check(page, LOG.replace('REPORT\\REPORT', 'REPORT\ufffd\\REPORT'));
-  await expect(page.getByText('were lost when this log was exported')).toBeVisible();
+  await expect(page.getByText('The export of this log lost some characters')).toBeVisible();
 });
 
 test('J4: a bad log is explained and leaves the open policy alone', async ({ page }) => {
@@ -108,7 +108,7 @@ test('J4: a bad log is explained and leaves the open policy alone', async ({ pag
     [LOG.replaceAll('AppLocker/', 'Other/'), 'no AppLocker events'],
   ] as const) {
     await check(page, xml);
-    await expect(page.getByText("That event log couldn't be checked.")).toContainText(reason);
+    await expect(page.getByText('The event log check failed.')).toContainText(reason);
     await expect(page.locator('tbody tr')).toHaveCount(3);
     await expect(page.getByRole('heading', { name: 'Programs' })).toBeVisible();
   }

@@ -35,7 +35,7 @@ export function readSignature(pkcs7: Uint8Array): Signature {
       digest: { algorithm: digestInfo.child(0).child(0).oid, hex: toHex(digestInfo.child(1).content) },
     };
   } catch {
-    throw new AppFileError("This file has a signature that this app can't read.");
+    throw new AppFileError('This app cannot read the signature of this file.');
   }
 }
 

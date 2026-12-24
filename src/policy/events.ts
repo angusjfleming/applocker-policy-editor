@@ -83,14 +83,14 @@ export function readEventLog(bytes: Uint8Array, text: string): EventLog {
   const events = findEvents(decoded?.xml ?? text);
   const unreadableCount = decoded?.unreadableCount ?? 0;
   if (events.length === 0 && unreadableCount > 0) {
-    throw new EventLogError(`This .evtx file is damaged, and none of its events can be read. ${HOW_TO_EXPORT}`);
+    throw new EventLogError(`This .evtx file is damaged. This page cannot read its events. ${HOW_TO_EXPORT}`);
   }
   const applocker = events.filter((event) => valueOf(event, 'Channel').startsWith(LOG_PREFIX));
   if (applocker.length === 0) {
     throw new EventLogError(
       events.length === 0
         ? `This event log is empty. ${HOW_TO_EXPORT}`
-        : `This event log has no AppLocker events. It may be from a different Windows log. ${HOW_TO_EXPORT}`,
+        : `This event log has no AppLocker events. Make sure that you exported the correct log. ${HOW_TO_EXPORT}`,
     );
   }
 
@@ -126,8 +126,8 @@ export function readEventLog(bytes: Uint8Array, text: string): EventLog {
 
   if (checkedCount === 0) {
     throw new EventLogError(
-      'This log has AppLocker events, but none of them records an app being allowed or blocked. ' +
-        'Windows only records those while a policy with rules is active, such as one in Audit only.',
+      'This log has AppLocker events, but none of them records an allowed or blocked app. ' +
+        'Windows records these only while a policy with rules is active. Audit only is sufficient.',
     );
   }
   return {
@@ -144,7 +144,7 @@ export function readEventLog(bytes: Uint8Array, text: string): EventLog {
 
 function findEvents(text: string): Element[] {
   if (/<!DOCTYPE/i.test(text)) {
-    throw new EventLogError('This file contains a DOCTYPE section, which Windows event logs never have.');
+    throw new EventLogError('This file contains a DOCTYPE section. Windows event logs never have one.');
   }
 
   const content = text
@@ -155,7 +155,7 @@ function findEvents(text: string): Element[] {
   const document = new DOMParser().parseFromString(`<File>${content}</File>`, 'application/xml');
   if (document.getElementsByTagName('parsererror').length > 0) {
     throw new EventLogError(
-      `This file is not valid XML, so it may be damaged, incomplete or in another format. ${HOW_TO_EXPORT}`,
+      `This file is not valid XML. It is damaged, incomplete or in a different format. ${HOW_TO_EXPORT}`,
     );
   }
 

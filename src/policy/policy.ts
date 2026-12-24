@@ -90,32 +90,32 @@ export class PolicyDocument {
     // PowerShell leaves an empty file behind when it isn't allowed to read the policy.
     if (xml.trim() === '') {
       throw new PolicyFormatError(
-        'This file is empty. If it came from PowerShell, run PowerShell as an administrator and export the policy again.',
+        'This file is empty. Run PowerShell as an administrator and export the policy again.',
       );
     }
     if (/<!DOCTYPE/i.test(xml)) {
-      throw new PolicyFormatError('This file contains a DOCTYPE section, which AppLocker policies never have.');
+      throw new PolicyFormatError('This file contains a DOCTYPE section. AppLocker policies never have one.');
     }
 
     // A byte order mark or blank lines before the XML would otherwise be reported as damage.
     const document = new DOMParser().parseFromString(xml.replace(/^\uFEFF?\s*/, ''), 'application/xml');
     if (document.getElementsByTagName('parsererror').length > 0) {
       throw new PolicyFormatError(
-        'This file is not valid XML, so it may be damaged or incomplete. Export the policy again and retry.',
+        'This file is not valid XML. It is damaged or incomplete. Export the policy again.',
       );
     }
 
     const root = document.documentElement;
     if (root.localName !== 'AppLockerPolicy') {
       throw new PolicyFormatError(
-        `This is not an AppLocker policy. It should start with <AppLockerPolicy>, but starts with <${root.localName}>.`,
+        `This is not an AppLocker policy. It must start with <AppLockerPolicy>, but it starts with <${root.localName}>.`,
       );
     }
 
     const version = root.getAttribute('Version');
     if (version !== '1') {
       throw new PolicyFormatError(
-        `This policy uses version ${version ? `“${version}”` : '(missing)'}. This app only understands version 1.`,
+        `This policy uses version ${version ? `“${version}”` : '(missing)'}. This app supports only version 1.`,
       );
     }
 

@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { validateXML } from 'xmllint-wasm';
-import { type AppFile, readAppFile } from '../../src/apps/appFile';
+import { type AppFile, readAppFile, typeForName } from '../../src/apps/appFile';
 import { listFiles, readFiles, type ReadResult } from '../../src/apps/collect';
 import { parseStoreApps } from '../../src/apps/storeApps';
 import { PolicyEditor } from '../../src/policy/editor';
-import { organisationName } from '../../src/policy/names';
+import { fileTypes, organisationName } from '../../src/policy/names';
 import { availableScopes, conditionFor, type NewRule, SCOPES, suggestName } from '../../src/policy/newRule';
-import { EVERYONE, PolicyDocument } from '../../src/policy/policy';
+import { EVERYONE, KNOWN_TYPES, PolicyDocument } from '../../src/policy/policy';
 
 // jsdom's own files can't be read as streams, so these tests use Node's, with jsdom only for XML.
 beforeAll(() => {
@@ -28,6 +28,13 @@ const sha256 = (data: Uint8Array) => `0x${createHash('sha256').update(data).dige
 const CONTOSO = 'O=CONTOSO, LTD, L=LONDON, S=GREATER LONDON, C=GB';
 
 describe('reading apps', () => {
+  it('every file type shown for a rule type is read as that type', () => {
+    for (const type of KNOWN_TYPES) {
+      const shown = fileTypes(type)!.split(', ');
+      expect(shown.map((extension) => typeForName(`a${extension}`))).toEqual(shown.map(() => type));
+    }
+  });
+
   it('C1: a signed program gives its publisher, product, file name and version', async () => {
     // Windows uses the name and numeric version inside the file, not its name on disk or its version text.
     expect(await read('signed.exe')).toMatchObject({
@@ -57,7 +64,7 @@ describe('reading apps', () => {
     expect(hash!.data).not.toBe(sha256(data));
     // C6: the reason publisher rules aren't possible.
     expect(publisher).toBeNull();
-    expect(noPublisherReason).toContain("doesn't contain a signature");
+    expect(noPublisherReason).toContain('contains no signature');
   });
 
   it('a signed program with no version details can still be matched by publisher', async () => {
@@ -116,10 +123,10 @@ describe('reading apps', () => {
 
   it('explains files that are not what their names say, cut short or scrambled', async () => {
     const text = (name: string) => readAppFile(new File(['Not really an app, just a line of text that is long enough to read.'], name));
-    await expect(text('a.exe')).rejects.toThrow("isn't a Windows program");
-    await expect(text('a.msi')).rejects.toThrow("isn't a Windows Installer package");
-    await expect(text('a.msix')).rejects.toThrow("isn't an app package");
-    await expect(text('a.txt')).rejects.toThrow("doesn't check this kind of file");
+    await expect(text('a.exe')).rejects.toThrow('is not a Windows program');
+    await expect(text('a.msi')).rejects.toThrow('is not a Windows Installer package');
+    await expect(text('a.msix')).rejects.toThrow('is not an app package');
+    await expect(text('a.txt')).rejects.toThrow('does not check this type of file');
 
     // However a file is damaged, it is either read or explained. It never hangs or breaks the page.
     for (const name of ['signed.exe', 'signed.msi', 'signed.msix', 'signed.ps1']) {
@@ -149,8 +156,8 @@ describe('reading apps', () => {
       results.push(`${path}: ${'app' in result ? 'read' : result.problem}`);
     });
     expect(results.sort()).toEqual([
-      "locked.exe: The browser couldn't read this file. It may be open in another app, moved or protected.",
-      "notes.txt: AppLocker doesn't check this kind of file.",
+      'locked.exe: The browser cannot read this file. Make sure that it is not open, moved or protected.',
+      'notes.txt: AppLocker does not check this type of file.',
       'signed.dll: read',
       'signed.exe: read',
     ]);
@@ -164,7 +171,7 @@ describe('reading apps', () => {
       { ...expected, name: 'A' },
       expected,
     ]);
-    expect(() => parseStoreApps('Name : Contoso')).toThrow("isn't what the command copies");
+    expect(() => parseStoreApps('Name : Contoso')).toThrow('is not what the command copies');
     expect(() => parseStoreApps('[]')).toThrow('no apps');
   });
 });

@@ -12,13 +12,13 @@ export async function readPackage(source: Source): Promise<{ app: StoreApp; isSi
   const zip = await ZipFile.open(source);
   const manifest = ['AppxManifest.xml', 'AppxMetadata/AppxBundleManifest.xml'].find((name) => zip.has(name));
   if (!manifest) {
-    throw new AppFileError("This isn't an app package, although its name says it is.");
+    throw new AppFileError('This is not an app package, but its name says that it is.');
   }
   const xml = new DOMParser().parseFromString(await zip.readText(manifest), 'application/xml');
   const identity = Array.from(xml.documentElement.children).find((child) => child.localName === 'Identity');
   const [name, publisher, version] = ['Name', 'Publisher', 'Version'].map((key) => identity?.getAttribute(key));
   if (!name || !publisher || !version) {
-    throw new AppFileError("This package doesn't say which app it is.");
+    throw new AppFileError('This package does not name its app.');
   }
   return { app: { name, publisher, version }, isSigned: zip.has('AppxSignature.p7x') };
 }
@@ -33,7 +33,7 @@ export function parseStoreApps(text: string): StoreApp[] {
   try {
     parsed = JSON.parse(text.trim());
   } catch {
-    throw new AppFileError("That isn't what the command copies. Run the command again, then paste straight away.");
+    throw new AppFileError('This is not what the command copies. Run the command again, then paste immediately.');
   }
   // PowerShell leaves out the list when there is only one app.
   const apps = new Map<string, StoreApp>();
@@ -44,7 +44,7 @@ export function parseStoreApps(text: string): StoreApp[] {
     }
   }
   if (apps.size === 0) {
-    throw new AppFileError('There are no apps in that text. Run the command again, then paste straight away.');
+    throw new AppFileError('There are no apps in this text. Run the command again, then paste immediately.');
   }
   return [...apps.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

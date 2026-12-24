@@ -90,12 +90,12 @@ export async function readAppFile(file: File): Promise<AppFile> {
             name: file.name,
             type,
             publisher: null,
-            noPublisherReason: "This package isn't signed, and AppLocker only matches Store apps by their publisher.",
+            noPublisherReason: 'This package is not signed. AppLocker matches Store apps only by publisher.',
             hash: null,
           };
     }
     case null:
-      throw new AppFileError("AppLocker doesn't check this kind of file.");
+      throw new AppFileError('AppLocker does not check this type of file.');
   }
 }
 
@@ -120,11 +120,11 @@ function describe(
 ): AppFile {
   let noPublisherReason: string | null = null;
   if (!signature) {
-    noPublisherReason = "This file doesn't contain a signature. Windows keeps the signatures of its own files elsewhere.";
+    noPublisherReason = 'This file contains no signature. Windows stores the signatures of its own files separately.';
   } else if (!signature.publisher) {
-    noPublisherReason = "This file's signature doesn't name a publisher.";
+    noPublisherReason = 'The signature of this file does not name a publisher.';
   } else if (!matchesSignature) {
-    noPublisherReason = 'This file was changed after it was signed, so Windows will not accept its signature.';
+    noPublisherReason = 'This file was changed after it was signed, so Windows does not accept its signature.';
   }
   // A lone * would match everything, so a file that calls itself that can't use the detail.
   const upper = (text: string | null) => (text && text.trim() !== '*' ? upperCase(text) : null);

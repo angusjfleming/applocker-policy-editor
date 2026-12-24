@@ -434,6 +434,10 @@ nav button[aria-current] .type-name {
   font-weight: 600;
 }
 
+.type-files {
+  grid-column: 2 / -1;
+}
+
 .type-count {
   font-size: 1.15rem;
   font-weight: 700;
