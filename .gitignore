@@ -4,3 +4,5 @@ dist-single-file/
 test-results/
 playwright-report/
 .vscode/
+test-strength.html
+.stryker-tmp/

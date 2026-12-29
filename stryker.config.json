@@ -1,0 +1,16 @@
+{
+  "testRunner": "vitest",
+  "mutate": [
+    "src/policy/newRule.ts",
+    "src/policy/conditions.ts",
+    "src/policy/defaults.ts",
+    "src/policy/review.ts",
+    "src/policy/coverage.ts",
+    "src/policy/paths.ts",
+    "src/policy/editor.ts",
+    "src/policy/policy.ts"
+  ],
+  "reporters": ["clear-text", "html"],
+  "clearTextReporter": { "allowColor": false, "reportTests": false, "reportMutants": false },
+  "htmlReporter": { "fileName": "test-strength.html" }
+}
