@@ -2,7 +2,7 @@
 
 <!-- One to three sentences in plain English. -->
 
-## What could go wrong
+## What can go wrong
 
 <!-- The worst result if this change is wrong, such as "a rule allows more files than the screen says". -->
 

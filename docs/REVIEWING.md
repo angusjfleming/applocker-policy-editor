@@ -4,19 +4,19 @@ You do not need to read all of the code. Read the part that can cause harm. Use 
 
 ## For each pull request
 
-1. **Read the description.** It says what changes, what could go wrong and which lines to read. If it is not clear, do not merge it. If one pull request has two purposes, ask for two pull requests.
-2. **Look at the file list.** Use the table below to see which files to read.
-3. **Look at the changed tests.** Test names are plain English. Ask: is this the behavior I want? Be careful if a test was removed or made weaker.
-4. **Look at the checks.** They must be green. Open **Review help** to see the test strength.
+1. **Read the description.** It says what changes, what can go wrong and which lines to read. If it is not clear, do not merge it. If one pull request has two purposes, ask for two pull requests.
+2. **Check the file list.** Use the table below to see which files to read.
+3. **Read the changed tests.** Test names are plain English. Ask: is this the behavior I want? If a test was removed or made weaker, ask why.
+4. **Open the checks.** They must be green. Open **Review help** to see the test strength.
 5. **Get a second review.** In a new Claude Code session, run `/code-review` and the pull request number. A new session does not know the reasons of the session that wrote the code, so it is less likely to repeat its mistakes.
 6. **Try it.** Do the task in the app. Open the saved XML and compare it with what the screen said.
 
 ## Which files to read
 
-| Files | If they are wrong | What to do |
+| Files | Result of a mistake | What to do |
 | --- | --- | --- |
 | `src/policy/newRule.ts`, `conditions.ts` | A rule allows or blocks the wrong files | Read each changed line |
-| `src/policy/defaults.ts`, `review.ts`, `coverage.ts`, `paths.ts` | The app saves a policy that locks people out, or does not warn about a risk | Read each changed line |
+| `src/policy/defaults.ts`, `review.ts`, `coverage.ts`, `paths.ts` | The app saves a policy that locks people out | Read each changed line |
 | `src/policy/policy.ts`, `editor.ts` | The saved file is not the same as the policy on the screen | Read each changed line |
 | `src/apps/` | A rule has the wrong hash or publisher | Read the tests. Compare one file with `Get-AppLockerFileInformation` on Windows |
 | `src/policy/evtx.ts`, `events.ts`, `replay.ts` | The event log check gives a wrong answer | Read the tests |
@@ -31,8 +31,8 @@ These functions make the most important decisions. Read them one time, and later
 | --- | --- | --- |
 | `conditionFor` in `newRule.ts` | What a new rule matches. It must never match more than the user chose. | "never covers more than was asked for when a file lacks a detail", C9 |
 | `missingDefaults` in `defaults.ts` | Which of Microsoft's default rules are missing. | E1 |
-| `findLockoutRisks` in `review.ts` | If the app refuses to save. | E1, E11 |
-| `isUserWritable` in `paths.ts` | If the app warns that users can put files in a folder. | C3 |
+| `findLockoutRisks` in `review.ts` | When to refuse to save. | E1, E11 |
+| `isUserWritable` in `paths.ts` | Which folders users can put files in. | C3 |
 | `toXml` in `policy.ts` | What goes into the saved file. | B3, B6 |
 
 To get help with one, ask Claude: "Explain `conditionFor` line by line. Give an example of an input and its result for each branch. Then tell me which branches have no test."
