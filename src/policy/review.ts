@@ -2,6 +2,7 @@ import { conditionKey } from './conditions';
 import { accountsOverlap, overlaps } from './coverage';
 import { OverlapIndex } from './overlapIndex';
 import { missingDefaults } from './defaults';
+import { essentialMatchedBy } from './essentials';
 import { ruleName } from './names';
 import type { PolicyDocument, Rule } from './policy';
 
@@ -11,6 +12,8 @@ export interface LockoutRisk {
   message: string;
   /** The rule type whose enforcement causes this. It differs from `type` when program rules block Store apps. */
   enforcedBy: string;
+  /** The deny rule that causes this. Without one, the cause is a missing default rule. */
+  rule?: Rule;
 }
 
 /** A pair of rules worth checking. */
@@ -25,7 +28,7 @@ export const MAXIMUM_NOTES = 200;
 
 /**
  * Finds lockouts in every rule type AppLocker would enforce, including those left as Not
- * configured that contain rules (tests E1 and E11). Test E2 needs the signed-in user, which a
+ * configured that contain rules (tests E1, E11 and E12). Test E2 needs the signed-in user, which a
  * browser cannot see, so it belongs to the Windows app.
  */
 export function findLockoutRisks(policy: PolicyDocument): LockoutRisk[] {
@@ -52,7 +55,32 @@ export function findLockoutRisks(policy: PolicyDocument): LockoutRisk[] {
     });
   }
 
+  risks.push(...findDenyRisks(policy));
   return risks;
+}
+
+/**
+ * Deny rules override every allow rule, so one can cancel the default rules without removing them:
+ * https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/understanding-applocker-rule-behavior
+ */
+function findDenyRisks(policy: PolicyDocument): LockoutRisk[] {
+  return policy.collections
+    .filter((collection) => collection.isEnforced)
+    .flatMap(({ type, rules }) =>
+      rules.flatMap((rule) => {
+        const blocked = rule.action === 'Deny' ? essentialMatchedBy(type, rule) : null;
+        return blocked === null
+          ? []
+          : {
+              type,
+              enforcedBy: type,
+              rule,
+              message:
+                `“${ruleName(rule)}” denies files that Windows and apps need, such as ${blocked}. ` +
+                'A deny rule overrides all allow rules. Change or delete this rule.',
+            };
+      }),
+    );
 }
 
 const VALID_ID = /^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i;

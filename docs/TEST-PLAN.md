@@ -125,6 +125,7 @@ In the web version, "apply" means saving the policy from the Review changes scre
 | E5 | MUST | On the test PC, import a policy exported by the site in Audit only. Run a binary that the policy would block. | The binary runs. An audit event is written to the AppLocker operational log. Nothing is blocked. |
 | E6 | MUST | On the test PC, import the site's default policy with programs set to Enabled. As a standard user, run a signed, allowed EXE, an unsigned EXE from Downloads, `cmd.exe`, `explorer.exe`, and `svchost.exe`. | Allowed EXE runs. Unsigned EXE is blocked and a block event is logged. Windows components still run. |
 | E11 | MUST | Apply a policy that enforces executable rules but has no allow rule for packaged apps. | Apply is blocked. The app explains that every Store app would be blocked, and offers to add the default packaged app rule. |
+| E12 | MUST | Apply a policy with a deny rule that cancels the default allow rules in an enforced collection. The deny rule applies to a group that includes ordinary users or administrators. It matches a file that Windows needs, such as `explorer.exe`, or everything that one of the default rules in E1 allows. | Apply is blocked. The app names the deny rule. A deny rule for one app, or for a folder such as Downloads, does not block apply. |
 
 ### F. Environment and persistence (G2)
 
@@ -172,8 +173,8 @@ In the web version, "apply" means saving the policy from the Review changes scre
 
 ## 4. Test harness (how these get run)
 
-- **Logic tests:** `npm test`. B3 to B6, C3, D2 to D9, E1, E11, J3, J4.
-- **Browser tests:** `npm run test:browser`, in Edge, Chrome, and Firefox on every pull request. B4, B7, C3, D2, D4, D7 to D12, E1, E11, F1, F5, J4 to J6.
+- **Logic tests:** `npm test`. B3 to B6, C3, D2 to D9, E1, E11, E12, J3, J4.
+- **Browser tests:** `npm run test:browser`, in Edge, Chrome, and Firefox on every pull request. B4, B7, C3, D2, D4, D7 to D12, E1, E11, E12, F1, F5, J4 to J6.
 - **Windows tests:** C1, C2, C5, E5, E6, I1, J1, J2, on the test PC, starting and ending as section 2 describes. The policy is exported from the site and imported by hand.
 - **Human tests:** A6, H1, H2, F4, and a visual check of D11 and D12.
 
@@ -187,7 +188,7 @@ Tests for screens that do not exist yet are written with the screen.
 |---|---|---|
 | G0 | A6 | |
 | G1 | B3, B4, C9, G3, J3 | |
-| G2 | B2, C3, C4, C6, C8, D1, D2, D3, D4, D6, D10, E1, E3, E11, F5, J4, J6 | All E items are mandatory with no waiver. |
+| G2 | B2, C3, C4, C6, C8, D1, D2, D3, D4, D6, D10, E1, E3, E11, E12, F5, J4, J6 | All E items are mandatory with no waiver. |
 | G3 | C1, C2, C5, E5, E6, I1, J1, J2 | On the test PC. I1 is three times. |
 | G4 | H1 | |
 
