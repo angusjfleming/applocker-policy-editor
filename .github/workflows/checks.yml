@@ -1,0 +1,13 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  shared:
+    uses: angusjfleming/util-styleguide/.github/workflows/checks.yml@main
