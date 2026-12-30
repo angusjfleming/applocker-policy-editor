@@ -1,0 +1,3 @@
+- Before you design a screen or write text, read `node_modules/util-styleguide/GUIDE.md`.
+- Before you open or edit a pull request, or post a comment, write the text to a file and run `npx check-public-text <file>`.
+- Run `npm install` before you push. It turns on the same check for commits.
