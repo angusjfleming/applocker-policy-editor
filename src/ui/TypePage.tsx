@@ -68,8 +68,8 @@ export function TypePage({ type, editor, risks, selected, onSelect, onAdd }: Typ
             <>
               <h2>This policy can lock people out</h2>
               <ul>
-                {risks.map((risk) => (
-                  <li key={risk.message}>{risk.message}</li>
+                {risks.map((risk, index) => (
+                  <li key={index}>{risk.message}</li>
                 ))}
               </ul>
             </>

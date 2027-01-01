@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { conditionKey, publisherCondition } from '../../src/policy/conditions';
+import { type Condition, conditionKey, publisherCondition } from '../../src/policy/conditions';
 import { isValidVersion, overlaps } from '../../src/policy/coverage';
 import { PolicyEditor } from '../../src/policy/editor';
 import { decodePolicy } from '../../src/policy/files';
@@ -9,7 +9,7 @@ import { describeCondition } from '../../src/policy/names';
 import { allRules, createStartingPolicy } from '../../src/policy/newPolicy';
 import { OverlapIndex } from '../../src/policy/overlapIndex';
 import { findPathProblem, isUserWritable } from '../../src/policy/paths';
-import { type Action, KNOWN_TYPES, PolicyDocument, PolicyFormatError, type Rule } from '../../src/policy/policy';
+import { type Action, EVERYONE, KNOWN_TYPES, type Mode, PolicyDocument, PolicyFormatError, type Rule } from '../../src/policy/policy';
 import { findLockoutRisks, findRuleNotes, MAXIMUM_NOTES } from '../../src/policy/review';
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/${name}`, 'utf8');
@@ -161,6 +161,84 @@ describe('lockout checks', () => {
       editor.addMissingDefaults('Appx');
       expect(findLockoutRisks(editor.policy)).toEqual([]);
     }
+  });
+
+  describe('E12: a deny rule that cancels the default rules is found', () => {
+    const path = (value: string): Condition => ({ kind: 'path', path: value });
+    const windows = 'MICROSOFT® WINDOWS® OPERATING SYSTEM';
+    const microsoft = 'O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US';
+    const risksWith = (type: string, condition: Condition, { sid = EVERYONE, exception, mode = 'Enabled' }: { sid?: string; exception?: Condition; mode?: Mode } = {}) => {
+      const editor = safePolicy();
+      editor.setMode(type, mode);
+      const [rule] = editor.addRules([{ type, name: 'My block', action: 'Deny', sid, condition }]).rules;
+      if (exception) editor.updateRule(rule!, { addException: exception });
+      return findLockoutRisks(editor.policy);
+    };
+
+    it.each<[string, Condition, string]>([
+      ['Exe', path('*'), 'explorer.exe'],
+      ['Exe', path('*.exe'), 'explorer.exe'],
+      ['Exe', path('%WINDIR%\\*'), 'explorer.exe'],
+      ['Exe', path('C:\\Windows\\*'), 'explorer.exe'],
+      ['Exe', path('%OSDRIVE%\\*'), 'explorer.exe'],
+      ['Exe', path('%SYSTEM32%\\*'), 'svchost.exe'],
+      ['Exe', path('C:\\Windows\\System32\\*'), 'svchost.exe'],
+      ['Exe', path('%WINDIR%\\explorer.exe'), 'explorer.exe'],
+      ['Exe', path('%SYSTEM32%\\userinit.exe'), 'userinit.exe'],
+      ['Exe', path('%PROGRAMFILES%\\*'), 'all files in the Program Files folder'],
+      ['Exe', path('C:\\Program Files\\*'), 'all files in the Program Files folder'],
+      ['Exe', publisherCondition(), 'explorer.exe'],
+      ['Exe', publisherCondition({ publisher: microsoft }), 'explorer.exe'],
+      ['Exe', publisherCondition({ publisher: microsoft, product: windows, binary: 'SVCHOST.EXE' }), 'svchost.exe'],
+      ['Exe', publisherCondition({ publisher: microsoft, product: windows, lowVersion: '10.0.0.0' }), 'explorer.exe'],
+      ['Dll', path('%SYSTEM32%\\*'), 'kernel32.dll'],
+      ['Dll', path('%SYSTEM32%\\user32.dll'), 'user32.dll'],
+      ['Dll', path('%PROGRAMFILES%\\*'), 'all files in the Program Files folder'],
+      ['Script', path('%WINDIR%\\*'), 'all files in the Windows folder'],
+      ['Script', path('%PROGRAMFILES%\\*'), 'all files in the Program Files folder'],
+      ['Msi', path('%WINDIR%\\Installer\\*'), 'all files in the Windows\\Installer folder'],
+      ['Msi', publisherCondition(), 'all signed installers'],
+      ['Appx', publisherCondition(), 'all signed Store apps'],
+    ])('%s %j', (type, condition, blocked) => {
+      for (const mode of ['Enabled', 'NotConfigured'] as const) {
+        expect(risksWith(type, condition, { mode })).toEqual([
+          {
+            type,
+            enforcedBy: type,
+            message: expect.stringContaining(`“My block” denies files that Windows and apps need, such as ${blocked}.`),
+            rule: expect.objectContaining({ name: 'My block' }),
+          },
+        ]);
+      }
+      expect(risksWith(type, condition, { mode: 'AuditOnly' })).toEqual([]);
+    });
+
+    it('for each group that includes ordinary users or administrators', () => {
+      for (const sid of ['S-1-5-11', 'S-1-5-32-545', 'S-1-5-4', 'S-1-5-32-544']) {
+        expect(risksWith('Exe', path('%WINDIR%\\*'), { sid }), sid).toHaveLength(1);
+      }
+    });
+
+    it('unless its exceptions keep Windows and apps working', () => {
+      expect(risksWith('Exe', path('%WINDIR%\\*'), { exception: path('%WINDIR%\\*') })).toEqual([]);
+      expect(risksWith('Exe', path('%WINDIR%\\*'), { exception: path('%SYSTEM32%\\*') })).toHaveLength(1);
+    });
+
+    it('but ordinary deny rules are not', () => {
+      for (const [type, condition] of [
+        ['Exe', path('%OSDRIVE%\\Users\\*')],
+        ['Exe', path('%SYSTEM32%\\cmd.exe')],
+        ['Exe', path('%WINDIR%\\Temp\\*')],
+        ['Exe', path('%PROGRAMFILES%\\Vendor\\*')],
+        ['Exe', publisherCondition({ publisher: 'O=VENDOR, C=GB' })],
+        ['Exe', publisherCondition({ publisher: microsoft, product: 'MICROSOFT EDGE' })],
+        ['Script', path('*.vbs')],
+        ['Appx', publisherCondition({ publisher: 'CN=Vendor' })],
+      ] as [string, Condition][]) {
+        expect(risksWith(type, condition), JSON.stringify(condition)).toEqual([]);
+      }
+      expect(risksWith('Exe', path('*'), { sid: 'S-1-5-21-1-2-3-1001' })).toEqual([]);
+    });
   });
 
   it('C3: paths people can write to are recognised', () => {

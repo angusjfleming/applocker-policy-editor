@@ -143,7 +143,7 @@ function strongestMatch(rules: Rule[], app: LoggedApp, memberships: Memberships)
   return possible;
 }
 
-function ruleMatches(rule: Rule, app: LoggedApp, memberships: Memberships): Answer {
+export function ruleMatches(rule: Rule, app: LoggedApp, memberships: Memberships): Answer {
   const condition = rule.condition
     ? conditionMatches(rule.condition, app)
     : unsure('The rule uses something that this app does not recognise.');

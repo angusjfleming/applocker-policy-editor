@@ -102,6 +102,27 @@ test('E11: blocking every Store app stops the save, and either fix works', async
   expect(await finishSaving(page)).toContain('Type="Exe" EnforcementMode="AuditOnly"');
 });
 
+test('E12: a deny rule that blocks Windows stops the save until it is changed', async ({ page }) => {
+  const rule = '<FilePathRule Id="a9e18c21-0000-43cf-b9fc-600dbdd4f9c5" Name="Block it" UserOrGroupSid="S-1-1-0" Action="Deny"><Conditions><FilePathCondition Path="%WINDIR%\\*" /></Conditions></FilePathRule>';
+  await page.getByRole('button', { name: 'Start a new policy' }).click();
+  await page.getByLabel('Enabled').check();
+  await pressSave(page);
+  const xml = (await finishSaving(page)).replace('</RuleCollection>', `${rule}</RuleCollection>`);
+
+  await open(page, xml);
+  await expect(page.getByText('This policy can lock people out')).toBeVisible();
+  await pressSave(page);
+  await expect(review(page)).toContainText('“Block it” denies files that Windows and apps need, such as explorer.exe.');
+  await expect(review(page).getByRole('button', { name: 'Save policy' })).toHaveCount(0);
+  await expect(review(page).getByRole('button', { name: 'Add default rules' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Block it' }).click();
+  await page.getByRole('region', { name: 'Rule details' }).getByLabel('Action').selectOption('Allow');
+  await pressSave(page);
+  expect(await finishSaving(page)).toContain('Name="Block it"');
+});
+
 test('rule IDs that Windows would reject stop the save, and can be replaced', async ({ page }) => {
   const id = '6ad2e4e0-1111-4a1b-8f0e-2b1f3c4d5e6f';
   await open(page, SAMPLE.replace('922816cf-3a0f-4e0c-b8a9-0e5b0b1b8b11', id));

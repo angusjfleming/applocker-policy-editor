@@ -21,7 +21,7 @@ interface ReviewDialogProps {
   onCancel: () => void;
 }
 
-/** Shows what will be saved, and refuses to save a policy that could lock people out (tests E1, E3 and E11). */
+/** Shows what will be saved, and refuses to save a policy that could lock people out (tests E1, E3, E11 and E12). */
 export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: ReviewDialogProps) {
   const version = editor.version;
   const changes = useMemo(() => editor.changesSinceSaved(), [editor, version]);
@@ -80,14 +80,16 @@ export function ReviewDialog({ editor, risks, idProblems, onSave, onCancel }: Re
           <section key={type} className="panel risk" aria-label={`Problem with ${typeTitle(type)}`}>
             <h3>{typeTitle(type)}</h3>
             <ul>
-              {found.map((risk) => (
-                <li key={risk.message}>{risk.message}</li>
+              {found.map((risk, index) => (
+                <li key={index}>{risk.message}</li>
               ))}
             </ul>
             <div className="review-fixes">
-              <button type="button" className="primary" onClick={() => fix(() => editor.addMissingDefaults(type))}>
-                Add default rules
-              </button>
+              {found.some((risk) => !risk.rule) && (
+                <button type="button" className="primary" onClick={() => fix(() => editor.addMissingDefaults(type))}>
+                  Add default rules
+                </button>
+              )}
               <button type="button" onClick={() => fix(() => editor.setMode(auditType, 'AuditOnly'))}>
                 Set {typeTitle(auditType)} to Audit only
               </button>
