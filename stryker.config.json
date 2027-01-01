@@ -5,6 +5,7 @@
     "src/policy/conditions.ts",
     "src/policy/defaults.ts",
     "src/policy/review.ts",
+    "src/policy/essentials.ts",
     "src/policy/coverage.ts",
     "src/policy/paths.ts",
     "src/policy/editor.ts",

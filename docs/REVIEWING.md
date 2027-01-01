@@ -16,7 +16,7 @@ You do not need to read all of the code. Read the part that can cause harm. Use 
 | Files | Result of a mistake | What to do |
 | --- | --- | --- |
 | `src/policy/newRule.ts`, `conditions.ts` | A rule allows or blocks the wrong files | Read each changed line |
-| `src/policy/defaults.ts`, `review.ts`, `coverage.ts`, `paths.ts` | The app saves a policy that locks people out | Read each changed line |
+| `src/policy/defaults.ts`, `review.ts`, `essentials.ts`, `coverage.ts`, `paths.ts` | The app saves a policy that locks people out | Read each changed line |
 | `src/policy/policy.ts`, `editor.ts` | The saved file is not the same as the policy on the screen | Read each changed line |
 | `src/apps/` | A rule has the wrong hash or publisher | Read the tests. Compare one file with `Get-AppLockerFileInformation` on Windows |
 | `src/policy/evtx.ts`, `events.ts`, `replay.ts` | The event log check gives a wrong answer | Read the tests |
@@ -31,7 +31,7 @@ These functions make the most important decisions. Read them one time, and later
 | --- | --- | --- |
 | `conditionFor` in `newRule.ts` | What a new rule matches. It must never match more than the user chose. | "never covers more than was asked for when a file lacks a detail", C9 |
 | `missingDefaults` in `defaults.ts` | Which of Microsoft's default rules are missing. | E1 |
-| `findLockoutRisks` in `review.ts` | When to refuse to save. | E1, E11 |
+| `findLockoutRisks` in `review.ts` | When to refuse to save. | E1, E11, E12 |
 | `isUserWritable` in `paths.ts` | Which folders users can put files in. | C3 |
 | `toXml` in `policy.ts` | What goes into the saved file. | B3, B6 |
 
