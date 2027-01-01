@@ -1,0 +1,60 @@
+name: Review help
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Looks for security faults. Results are in the repository's Security tab and on the pull request.
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript, actions
+      - uses: github/codeql-action/analyze@v4
+
+  # Breaks the rule code on purpose, one small change at a time, and counts how often a unit test fails.
+  # It informs only. A low score does not fail the pull request.
+  test-strength:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: rules
+        name: See if the rule code or its tests changed
+        run: |
+          if git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- src/policy tests/unit stryker.config.json .github/workflows/review.yml; then
+            echo 'The rule code and its tests did not change.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.rules.outputs.changed
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.rules.outputs.changed
+        shell: bash
+        run: |
+          npm ci
+          npm install --no-save @stryker-mutator/core@10.3.0 @stryker-mutator/vitest-runner@10.3.0
+          npx stryker run | tee result.txt
+          { echo '```'; sed -n '/^-*|/,$p' result.txt | grep '|'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.rules.outputs.changed
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-strength
+          path: test-strength.html

@@ -35,3 +35,4 @@ Before each save, the site shows what changed. It does not save a policy that ca
 - `src/ui/`: the screens.
 - `tests/unit/` and `tests/browser/`: tests, named after the entries in the test plan.
 - `docs/TEST-PLAN.md`: the approved acceptance tests.
+- `docs/REVIEWING.md`: how to review a change without reading all of the code.
